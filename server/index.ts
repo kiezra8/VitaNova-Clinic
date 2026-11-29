@@ -4,6 +4,7 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { getTurnIceServers } from '../api/turn';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -545,6 +546,16 @@ app.get('/api/calls/poll/:sessionId', (req: Request, res: Response) => {
     .map((s) => s.payload);
 
   res.json({ ok: true, signals: matching, serverTime: Date.now() });
+});
+
+// 12. TURN relay credentials for video/voice calls (shared with api/turn.ts on Vercel)
+app.get('/api/turn', async (_req: Request, res: Response) => {
+  const result = await getTurnIceServers(
+    process.env.CLOUDFLARE_TURN_KEY_ID,
+    process.env.CLOUDFLARE_TURN_API_TOKEN
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(result.status).json(result.body);
 });
 
 // Clean up stale session signals every 60s

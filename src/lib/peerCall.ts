@@ -48,7 +48,7 @@ type Signal =
 
 /** STUN finds each device's public address. TURN relays media when a network blocks
  *  direct device-to-device connections (common on mobile data).
- *  Configure either:
+ *  By default credentials come from our /api/turn endpoint (Cloudflare). Or set:
  *   - VITE_TURN_CREDENTIALS_URL: an endpoint returning an array of ICE servers
  *     (e.g. Metered: https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>)
  *   - or VITE_TURN_URL / VITE_TURN_USERNAME / VITE_TURN_CREDENTIAL for a fixed server. */
@@ -72,7 +72,8 @@ export async function loadIceServers(): Promise<RTCIceServer[]> {
     servers.push({ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL });
   }
 
-  const credUrl = String(env.VITE_TURN_CREDENTIALS_URL || '').trim();
+  // Default: our own /api/turn endpoint (Cloudflare TURN, see api/turn.ts)
+  const credUrl = String(env.VITE_TURN_CREDENTIALS_URL || '/api/turn').trim();
   if (credUrl) {
     try {
       const ctrl = new AbortController();
