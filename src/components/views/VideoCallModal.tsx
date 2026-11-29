@@ -40,6 +40,8 @@ type UiStatus = PeerCallStatus | 'declined' | 'noanswer';
 
 const NO_ANSWER_MS = 60_000;
 const JOIN_TIMEOUT_MS = 30_000;
+const CONNECT_TIMEOUT_MS = 40_000;
+const CALL_LOST_MS = 30_000;
 
 const fmt = (s: number) =>
   `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
@@ -122,6 +124,27 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   const propsRef = useRef({ userRole, memberName, clinicianId: clinician.id, callType });
   propsRef.current = { userRole, memberName, clinicianId: clinician.id, callType };
 
+  const diagSentRef = useRef(false);
+  /** Saves a short, IP-free connection summary to Supabase for troubleshooting. */
+  const reportDiagnostics = useCallback(
+    (outcome: string, detail?: string) => {
+      const engine = engineRef.current;
+      if (!engine || diagSentRef.current) return;
+      diagSentRef.current = true;
+      const p = propsRef.current;
+      sendCallSignal({
+        signalType: 'CALL_DIAG',
+        fromRole: p.userRole,
+        callerName: p.memberName,
+        targetClinicianId: p.clinicianId,
+        callType: p.callType,
+        sessionId,
+        payload: { outcome, detail, ...engine.getDiagnostics() }
+      }).catch(() => {});
+    },
+    [sessionId]
+  );
+
   /** Close the call screen. `notifyOther` sends HANGUP through the app signal table too. */
   const finish = useCallback(
     (finalStatus: UiStatus, notifyOther: boolean, delayMs: number) => {
@@ -130,6 +153,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       stopRingbackTone();
       playHangupTone();
       setStatus(finalStatus);
+      reportDiagnostics(finalStatus);
       engineRef.current?.hangup();
 
       const p = propsRef.current;
@@ -151,7 +175,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
 
       setTimeout(() => onEndRef.current(), delayMs);
     },
-    [sessionId]
+    [sessionId, reportDiagnostics]
   );
 
   const handleHangupClick = () => finish('ended', true, 400);
@@ -165,6 +189,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       onStatus: (s, detail) => {
         if (engineRef.current !== engine) return;
         if (s === 'failed') {
+          reportDiagnostics('media-error', detail);
           setErrorText(detail || 'The call could not be started.');
           stopRingbackTone();
         }
@@ -225,6 +250,27 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
     );
     return () => clearTimeout(t);
   }, [status, isCaller, finish]);
+
+  // Give up if the devices found each other but the media link never forms (blocked network),
+  // or if an established call stays disconnected for too long.
+  useEffect(() => {
+    const stuck = status === 'connecting' || status === 'reconnecting';
+    if (!stuck) return;
+    const t = setTimeout(
+      () => {
+        const msg = everConnectedRef.current
+          ? 'The connection was lost. Check your internet and call again.'
+          : "Couldn't connect the call. One of the networks is blocking direct calls. Try switching between Wi-Fi and mobile data, then call again.";
+        reportDiagnostics('connect-timeout', msg);
+        engineRef.current?.hangup();
+        stopRingbackTone();
+        setErrorText(msg);
+        setStatus('failed');
+      },
+      everConnectedRef.current ? CALL_LOST_MS : CONNECT_TIMEOUT_MS
+    );
+    return () => clearTimeout(t);
+  }, [status, reportDiagnostics]);
 
   // Doctor declined, or other side hung up via the app signal table (backup to the call channel)
   useEffect(() => {

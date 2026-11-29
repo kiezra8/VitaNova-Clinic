@@ -46,25 +46,50 @@ type Signal =
   | { type: 'restart'; from: string }
   | { type: 'bye'; from: string };
 
-/** STUN finds each device's public address. TURN (optional) relays media when
- *  networks block direct connections — set VITE_TURN_URL / _USERNAME / _CREDENTIAL. */
-function buildIceServers(): RTCIceServer[] {
-  const servers: RTCIceServer[] = [
-    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-    { urls: 'stun:stun.cloudflare.com:3478' }
-  ];
+/** STUN finds each device's public address. TURN relays media when a network blocks
+ *  direct device-to-device connections (common on mobile data).
+ *  Configure either:
+ *   - VITE_TURN_CREDENTIALS_URL: an endpoint returning an array of ICE servers
+ *     (e.g. Metered: https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>)
+ *   - or VITE_TURN_URL / VITE_TURN_USERNAME / VITE_TURN_CREDENTIAL for a fixed server. */
+const BASE_ICE: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' }
+];
+
+let iceCache: { servers: RTCIceServer[]; at: number } | null = null;
+
+export async function loadIceServers(): Promise<RTCIceServer[]> {
+  if (iceCache && Date.now() - iceCache.at < 10 * 60_000) return iceCache.servers;
   const env = import.meta.env;
+  const servers = [...BASE_ICE];
+
   const turnUrls = String(env.VITE_TURN_URL || '')
     .split(',')
     .map((u: string) => u.trim())
     .filter(Boolean);
   if (turnUrls.length) {
-    servers.push({
-      urls: turnUrls,
-      username: env.VITE_TURN_USERNAME,
-      credential: env.VITE_TURN_CREDENTIAL
-    });
+    servers.push({ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL });
   }
+
+  const credUrl = String(env.VITE_TURN_CREDENTIALS_URL || '').trim();
+  if (credUrl) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(credUrl, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data?.iceServers;
+        if (Array.isArray(list)) servers.push(...list);
+      }
+    } catch (e) {
+      console.warn('[PeerCall] could not load TURN credentials', e);
+    }
+  }
+
+  iceCache = { servers, at: Date.now() };
   return servers;
 }
 
@@ -101,6 +126,12 @@ export class PeerCall {
   private recoverTimer: ReturnType<typeof setTimeout> | null = null;
   private facingMode: 'user' | 'environment' = 'user';
   private status: PeerCallStatus = 'starting';
+  private localTypes = new Set<string>();
+  private remoteTypes = new Set<string>();
+  private iceRestarts = 0;
+  private everConnected = false;
+  private lastIceState = 'new';
+  private iceServers: RTCIceServer[] = BASE_ICE;
   private closed = false;
 
   constructor(opts: PeerCallOptions) {
@@ -138,6 +169,8 @@ export class PeerCall {
       return;
     }
     this.opts.onLocalStream(this.localStream);
+    this.iceServers = await loadIceServers();
+    if (this.closed) return;
     this.setStatus('waiting');
 
     const channel = supabase.channel(`vn-call-${this.opts.sessionId}`, {
@@ -299,6 +332,8 @@ export class PeerCall {
         break;
       }
       case 'ice': {
+        const typ = / typ (\w+)/.exec(msg.candidate?.candidate || '')?.[1];
+        if (typ) this.remoteTypes.add(typ);
         if (this.pc?.remoteDescription) {
           await this.pc.addIceCandidate(msg.candidate).catch(() => {});
         } else {
@@ -331,6 +366,7 @@ export class PeerCall {
 
   private async makeOffer(iceRestart = false) {
     const pc = this.ensurePc();
+    if (iceRestart) this.iceRestarts++;
     if (pc.signalingState !== 'stable' && !iceRestart) return;
     const offer = await pc.createOffer({ iceRestart });
     await pc.setLocalDescription(offer);
@@ -366,7 +402,7 @@ export class PeerCall {
 
   private ensurePc(): RTCPeerConnection {
     if (this.pc) return this.pc;
-    const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
     this.pc = pc;
 
     this.localStream?.getTracks().forEach((t) => pc.addTrack(t, this.localStream!));
@@ -381,13 +417,18 @@ export class PeerCall {
     };
 
     pc.onicecandidate = (e) => {
-      if (e.candidate) this.send({ type: 'ice', from: this.myId, candidate: e.candidate.toJSON() });
+      if (e.candidate) {
+        if (e.candidate.type) this.localTypes.add(e.candidate.type);
+        this.send({ type: 'ice', from: this.myId, candidate: e.candidate.toJSON() });
+      }
     };
 
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc || this.closed) return;
       const st = pc.connectionState;
+      this.lastIceState = st;
       if (st === 'connected') {
+        this.everConnected = true;
         if (this.recoverTimer) clearTimeout(this.recoverTimer);
         this.setStatus('connected');
       } else if (st === 'disconnected') {
@@ -411,6 +452,21 @@ export class PeerCall {
     };
 
     return pc;
+  }
+
+  /** Summary for troubleshooting (no IP addresses). */
+  getDiagnostics() {
+    return {
+      everConnected: this.everConnected,
+      peerJoined: !!this.peerId,
+      lastState: this.lastIceState,
+      localCandidateTypes: [...this.localTypes],
+      remoteCandidateTypes: [...this.remoteTypes],
+      iceRestarts: this.iceRestarts,
+      turnConfigured: this.iceServers.some((s) => String(s.urls).includes('turn')),
+      userAgent: navigator.userAgent,
+      connectionType: (navigator as any).connection?.effectiveType || null
+    };
   }
 
   get currentStatus() {
