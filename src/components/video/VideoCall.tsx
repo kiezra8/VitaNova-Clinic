@@ -24,6 +24,9 @@ export interface VideoCallProps {
 
 type CallState = 'loading' | 'joining' | 'connected' | 'error' | 'ended';
 
+// Resolves once the most recently torn-down Daily instance is fully destroyed.
+let pendingDestroy: Promise<void> = Promise.resolve();
+
 export const VideoCall: React.FC<VideoCallProps> = ({
   roomUrl,
   token,
@@ -52,17 +55,14 @@ export const VideoCall: React.FC<VideoCallProps> = ({
   const fmt = (s: number) =>
     `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
+  const [joinAttempt, setJoinAttempt] = useState(0);
+
   const handleEnd = useCallback(() => {
     if (hasDestroyedRef.current) return;
     hasDestroyedRef.current = true;
     setCallState('ended');
-    try {
-      callFrameRef.current?.leave();
-    } catch (_) {}
-    try {
-      callFrameRef.current?.destroy();
-    } catch (_) {}
-    callFrameRef.current = null;
+    // Leave right away so camera/mic are released; the unmount cleanup destroys the frame.
+    callFrameRef.current?.leave().catch(() => {});
     setTimeout(() => onLeaveRef.current?.(), 200);
   }, []);
 
@@ -70,22 +70,28 @@ export const VideoCall: React.FC<VideoCallProps> = ({
   useEffect(() => {
     if (!roomUrl) return;
 
-    // Wait a tick for the container DOM to be ready
-    const timer = setTimeout(() => {
-      if (!containerRef.current || hasDestroyedRef.current) return;
+    let disposed = false;
+    let frame: DailyCall | null = null;
 
-      // Destroy any lingering frame from a previous mount
-      if (callFrameRef.current) {
-        try { callFrameRef.current.destroy(); } catch (_) {}
-        callFrameRef.current = null;
-      }
+    const fail = (msg: string) => {
+      if (disposed) return;
+      setErrorMessage(msg);
+      setCallState('error');
+      onErrorRef.current?.(new Error(msg));
+    };
+
+    const start = async () => {
+      // Daily permits only one call instance per page and destroy() is async, so wait
+      // for any previous instance (previous call, retry, StrictMode remount) to be gone.
+      await pendingDestroy;
+      const stray = DailyIframe.getCallInstance();
+      if (stray) await stray.destroy().catch(() => {});
+      if (disposed || !containerRef.current) return;
+
       containerRef.current.innerHTML = '';
-
-      let localDestroyed = false;
       setCallState('loading');
       setErrorMessage(null);
 
-      let frame: DailyCall;
       try {
         frame = DailyIframe.createFrame(containerRef.current, {
           iframeStyle: {
@@ -97,7 +103,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({
             border: 'none',
             backgroundColor: '#020617'
           },
-          showLeaveButton: false,      // We provide our own End Call button
+          showLeaveButton: false, // We provide our own End Call button
           showFullscreenButton: true,
           theme: {
             colors: {
@@ -112,84 +118,60 @@ export const VideoCall: React.FC<VideoCallProps> = ({
         });
       } catch (initErr: any) {
         console.error('[Daily] createFrame error:', initErr);
-        const msg = initErr?.message || 'Failed to initialize video frame';
-        setErrorMessage(msg);
-        setCallState('error');
-        onErrorRef.current?.(new Error(msg));
+        fail(initErr?.message || 'Failed to initialize video frame');
         return;
       }
 
-      callFrameRef.current = frame;
+      const f = frame;
+      callFrameRef.current = f;
 
-      frame.on('loading', () => {
-        if (!localDestroyed) setCallState('loading');
+      f.on('loading', () => { if (!disposed) setCallState('loading'); });
+      f.on('joining-meeting', () => { if (!disposed) setCallState('joining'); });
+      f.on('joined-meeting', () => { if (!disposed) setCallState('connected'); });
+      f.on('left-meeting', () => { if (!disposed) handleEnd(); });
+
+      // Keep our mic/camera buttons in sync if the user toggles inside Daily's own UI
+      f.on('participant-updated', (e) => {
+        if (disposed || !e?.participant?.local) return;
+        setIsAudioMuted(!e.participant.audio);
+        setIsVideoMuted(!e.participant.video);
       });
 
-      frame.on('joining-meeting', () => {
-        if (!localDestroyed) setCallState('joining');
-      });
-
-      frame.on('joined-meeting', () => {
-        if (!localDestroyed) {
-          setCallState('connected');
-          // Auto-disable video for audio-only calls
-          if (callType === 'audio') {
-            try { frame.setLocalVideo(false); } catch (_) {}
-          }
-        }
-      });
-
-      frame.on('left-meeting', () => {
-        if (!localDestroyed) handleEnd();
-      });
-
-      frame.on('participant-joined', () => {
-        // Re-confirm connected state when another participant joins
-        if (!localDestroyed) setCallState('connected');
-      });
-
-      frame.on('error', (e: any) => {
-        if (localDestroyed) return;
+      f.on('error', (e: any) => {
         console.error('[Daily] frame error event:', e);
-        const msg =
-          e?.errorMsg ||
-          e?.message ||
-          'Video connection failed. Check your network and camera permissions.';
-        setErrorMessage(msg);
-        setCallState('error');
-        onErrorRef.current?.(new Error(msg));
+        fail(e?.errorMsg || e?.message || 'Video connection failed. Check your network and camera permissions.');
       });
 
-      // Join the room
-      frame
-        .join({
+      try {
+        await f.join({
           url: roomUrl,
           ...(token ? { token } : {}),
-          userName
-        })
-        .catch((err: any) => {
-          if (localDestroyed) return;
-          console.error('[Daily] join() rejected:', err);
-          const msg =
-            err?.message ||
-            'Could not connect to call room. Ensure camera/microphone access is allowed.';
-          setErrorMessage(msg);
-          setCallState('error');
-          onErrorRef.current?.(new Error(msg));
+          userName,
+          startAudioOff: false,
+          // Voice calls never turn the camera on (and never prompt for it)
+          ...(callType === 'audio' ? { startVideoOff: true, videoSource: false } : { startVideoOff: false })
         });
+      } catch (err: any) {
+        console.error('[Daily] join() rejected:', err);
+        fail(
+          err?.message ||
+            err?.errorMsg ||
+            'Could not connect to call room. Ensure camera/microphone access is allowed.'
+        );
+      }
+    };
 
-      return () => {
-        localDestroyed = true;
-        if (!hasDestroyedRef.current) {
-          try { frame.leave(); } catch (_) {}
-          try { frame.destroy(); } catch (_) {}
-          callFrameRef.current = null;
-        }
-      };
-    }, 50); // small tick so DOM is mounted
+    start();
 
-    return () => clearTimeout(timer);
-  }, [roomUrl, token, userName, callType, handleEnd]);
+    return () => {
+      disposed = true;
+      if (frame) {
+        const f = frame;
+        if (callFrameRef.current === f) callFrameRef.current = null;
+        pendingDestroy = f.destroy().catch(() => {});
+      }
+    };
+  }, [roomUrl, token, userName, callType, handleEnd, joinAttempt]);
 
   // Call duration timer
   useEffect(() => {
@@ -330,8 +312,9 @@ export const VideoCall: React.FC<VideoCallProps> = ({
             <div className="flex items-center space-x-3">
               <button
                 onClick={() => {
-                  // Signal parent to retry with fresh room fetch
-                  onLeaveRef.current?.();
+                  setErrorMessage(null);
+                  setCallState('loading');
+                  setJoinAttempt((n) => n + 1);
                 }}
                 className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition-all"
               >

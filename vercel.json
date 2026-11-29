@@ -4,7 +4,7 @@
   "installCommand": "npm install",
   "framework": "vite",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -21,7 +21,7 @@
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "X-XSS-Protection", "value": "1; mode=block" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(self)" }
+        { "key": "Permissions-Policy", "value": "camera=(self \"https://vitanova8.daily.co\"), microphone=(self \"https://vitanova8.daily.co\"), display-capture=(self \"https://vitanova8.daily.co\"), autoplay=(self \"https://vitanova8.daily.co\"), geolocation=(self)" }
       ]
     },
     {
