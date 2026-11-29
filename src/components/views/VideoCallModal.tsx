@@ -1,29 +1,82 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { HealthcareWorker } from '../../types';
 import {
   sendCallSignal,
   subscribeToCallSignals,
   updateCallLogBySession
 } from '../../lib/supabase';
-import { stopRingbackTone, playHangupTone } from '../../lib/callSounds';
-import { fetchDailyRoom } from '../../lib/daily';
-import { VideoCall } from '../video/VideoCall';
-import { Loader2, PhoneOff, AlertCircle, RefreshCw } from 'lucide-react';
+import {
+  startRingbackTone,
+  stopRingbackTone,
+  playHangupTone,
+  playConnectedTone
+} from '../../lib/callSounds';
+import { PeerCall, PeerCallStatus, RemoteMediaState } from '../../lib/peerCall';
+import {
+  PhoneOff,
+  Mic,
+  MicOff,
+  Video as VideoIcon,
+  VideoOff,
+  SwitchCamera,
+  Volume2,
+  ShieldCheck,
+  AlertCircle
+} from 'lucide-react';
 
 interface VideoCallModalProps {
   clinician: HealthcareWorker;
   callType: 'video' | 'audio';
   userRole?: 'doctor' | 'patient';
+  /** true for the person who placed the call (hears ringback, times out on no answer) */
+  isCaller?: boolean;
   memberName: string;
   callerName?: string;
   sessionId?: string;
   onEnd: () => void;
 }
 
+type UiStatus = PeerCallStatus | 'declined' | 'noanswer';
+
+const NO_ANSWER_MS = 60_000;
+const JOIN_TIMEOUT_MS = 30_000;
+
+const fmt = (s: number) =>
+  `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
+
+const initials = (name: string) =>
+  name
+    .replace(/^dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('') || '?';
+
+/** Attaches a MediaStream to a <video>/<audio> element and reports autoplay blocks. */
+function useAttachStream(
+  ref: React.RefObject<HTMLMediaElement | null>,
+  stream: MediaStream | null,
+  onBlocked?: () => void
+) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.srcObject !== stream) el.srcObject = stream;
+    if (stream) {
+      el.play().catch((e) => {
+        if (e?.name === 'NotAllowedError') onBlocked?.();
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ref, stream]);
+}
+
 export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   clinician,
   callType,
   userRole = 'patient',
+  isCaller = false,
   memberName,
   callerName,
   sessionId: propSessionId,
@@ -35,178 +88,424 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       `vitanova_call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
   );
 
-  const [roomUrl, setRoomUrl] = useState<string | null>(null);
-  const [token, setToken] = useState<string | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
+  const [status, setStatus] = useState<UiStatus>('starting');
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [remoteMedia, setRemoteMedia] = useState<RemoteMediaState>({ audio: true, video: callType === 'video' });
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(callType === 'video');
+  const [facing, setFacing] = useState<'user' | 'environment'>('user');
+  const [swapped, setSwapped] = useState(false);
+  const [needsTap, setNeedsTap] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [durationSec, setDurationSec] = useState(0);
 
+  const engineRef = useRef<PeerCall | null>(null);
   const endedRef = useRef(false);
+  const everConnectedRef = useRef(false);
+  const connectedAtRef = useRef<number | null>(null);
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
 
-  const remoteDisplayName =
-    userRole === 'doctor' ? callerName || 'Patient' : clinician.name;
+  const bigVideoRef = useRef<HTMLVideoElement>(null);
+  const smallVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
 
-  const handleEndCall = useCallback(() => {
-    if (endedRef.current) return;
-    endedRef.current = true;
+  const remoteName = userRole === 'doctor' ? callerName || 'Patient' : clinician.name;
+  const remoteAvatar = userRole === 'doctor' ? undefined : clinician.avatar;
+  const isVideo = callType === 'video';
 
-    stopRingbackTone();
-    playHangupTone();
+  // ── Ending ───────────────────────────────────────────────────────────────
 
-    sendCallSignal({
-      signalType: 'HANGUP',
-      fromRole: userRole,
-      callerName: memberName,
-      targetClinicianId: clinician.id,
-      callType,
-      sessionId
-    }).catch(() => {});
+  // Latest props for use inside stable callbacks (so a prop change never restarts the call)
+  const propsRef = useRef({ userRole, memberName, clinicianId: clinician.id, callType });
+  propsRef.current = { userRole, memberName, clinicianId: clinician.id, callType };
 
-    updateCallLogBySession(sessionId, {
-      status: 'ended',
-      endedAt: new Date().toISOString()
-    }).catch(() => {});
+  /** Close the call screen. `notifyOther` sends HANGUP through the app signal table too. */
+  const finish = useCallback(
+    (finalStatus: UiStatus, notifyOther: boolean, delayMs: number) => {
+      if (endedRef.current) return;
+      endedRef.current = true;
+      stopRingbackTone();
+      playHangupTone();
+      setStatus(finalStatus);
+      engineRef.current?.hangup();
 
-    setTimeout(() => onEndRef.current(), 300);
-  }, [sessionId, userRole, memberName, clinician.id, callType]);
+      const p = propsRef.current;
+      if (notifyOther) {
+        sendCallSignal({
+          signalType: 'HANGUP',
+          fromRole: p.userRole,
+          callerName: p.memberName,
+          targetClinicianId: p.clinicianId,
+          callType: p.callType,
+          sessionId
+        }).catch(() => {});
+      }
+      updateCallLogBySession(sessionId, {
+        status: everConnectedRef.current ? 'ended' : finalStatus === 'declined' ? 'declined' : 'missed',
+        endedAt: new Date().toISOString(),
+        durationSec: connectedAtRef.current ? Math.round((Date.now() - connectedAtRef.current) / 1000) : 0
+      }).catch(() => {});
 
-  // Listen for remote hangup or decline signals
+      setTimeout(() => onEndRef.current(), delayMs);
+    },
+    [sessionId]
+  );
+
+  const handleHangupClick = () => finish('ended', true, 400);
+
+  // ── Start the call engine ────────────────────────────────────────────────
+
   useEffect(() => {
-    const unsub = subscribeToCallSignals(clinician.id, (sig) => {
-      if (sig.sessionId && sig.sessionId !== sessionId) return;
-      if (sig.signalType === 'HANGUP' || sig.signalType === 'DECLINE') {
-        handleEndCall();
+    const engine = new PeerCall({
+      sessionId,
+      callType,
+      onStatus: (s, detail) => {
+        if (engineRef.current !== engine) return;
+        if (s === 'failed') {
+          setErrorText(detail || 'The call could not be started.');
+          stopRingbackTone();
+        }
+        if (s === 'connected' && !everConnectedRef.current) {
+          everConnectedRef.current = true;
+          stopRingbackTone();
+          playConnectedTone();
+          connectedAtRef.current = Date.now();
+          updateCallLogBySession(sessionId, { status: 'answered', answeredAt: new Date().toISOString() }).catch(() => {});
+        }
+        if (s === 'ended') return; // handled by finish()
+        setStatus(s);
+      },
+      onLocalStream: (st) => {
+        if (engineRef.current === engine) setLocalStream(st);
+      },
+      onRemoteStream: (st) => {
+        // New object each time so React re-attaches it to the media elements
+        if (engineRef.current === engine) setRemoteStream(new MediaStream(st.getTracks()));
+      },
+      onRemoteMedia: (m) => {
+        if (engineRef.current === engine) setRemoteMedia(m);
+      },
+      onRemoteHangup: () => {
+        if (engineRef.current === engine) finish('ended', false, 1200);
       }
     });
-    return () => unsub();
-  }, [clinician.id, sessionId, handleEndCall]);
-
-  // Fetch Daily room (re-runs when retryCount changes)
-  useEffect(() => {
-    let alive = true;
-    setIsLoading(true);
-    setFetchError(null);
-
-    const displayName =
-      memberName?.trim() ||
-      (userRole === 'doctor' ? 'Dr. Israel Kisakye' : 'Patient');
-
-    fetchDailyRoom({
-      appointmentId: sessionId,
-      userName: displayName,
-      isDoctor: userRole === 'doctor'
-    })
-      .then((room) => {
-        if (!alive) return;
-        setRoomUrl(room.roomUrl);
-        setToken(room.token);
-        setIsLoading(false);
-      })
-      .catch((err: any) => {
-        if (!alive) return;
-        console.error('[VitaNova VideoCallModal] Room fetch error:', err);
-        setFetchError(
-          err?.message ||
-            'Could not set up video consultation room. Make sure the backend server is running.'
-        );
-        setIsLoading(false);
-      });
+    engineRef.current = engine;
+    engine.start();
 
     return () => {
-      alive = false;
+      if (engineRef.current === engine) engineRef.current = null;
+      engine.hangup();
       stopRingbackTone();
     };
-  }, [sessionId, memberName, userRole, retryCount]);
+  }, [sessionId, callType, finish]);
 
-  const handleRetry = () => {
-    setRoomUrl(null);
-    setToken(undefined);
-    setRetryCount((n) => n + 1);
+  // Ringback for the caller while the other phone rings
+  useEffect(() => {
+    if (isCaller && status === 'waiting') {
+      startRingbackTone();
+      return () => stopRingbackTone();
+    }
+  }, [isCaller, status]);
+
+  // No answer / couldn't join timeouts
+  useEffect(() => {
+    if (status !== 'waiting') return;
+    const t = setTimeout(
+      () => {
+        if (isCaller) finish('noanswer', true, 2000);
+        else {
+          setErrorText('Could not reach the other person. They may have hung up or lost their connection.');
+          setStatus('failed');
+        }
+      },
+      isCaller ? NO_ANSWER_MS : JOIN_TIMEOUT_MS
+    );
+    return () => clearTimeout(t);
+  }, [status, isCaller, finish]);
+
+  // Doctor declined, or other side hung up via the app signal table (backup to the call channel)
+  useEffect(() => {
+    const unsub = subscribeToCallSignals(clinician.id, (sig) => {
+      if (sig.sessionId !== sessionId) return;
+      if (sig.signalType === 'DECLINE') finish('declined', false, 2000);
+      else if (sig.signalType === 'HANGUP' && sig.fromRole !== userRole) finish('ended', false, 1200);
+    });
+    return () => unsub();
+  }, [clinician.id, sessionId, userRole, finish]);
+
+  // Call timer
+  useEffect(() => {
+    if (status !== 'connected') return;
+    const t = setInterval(() => setDurationSec((d) => d + 1), 1000);
+    return () => clearInterval(t);
+  }, [status]);
+
+  // Auto-hide controls during a connected video call (tap the screen to show)
+  useEffect(() => {
+    if (!isVideo || status !== 'connected' || !controlsVisible) return;
+    const t = setTimeout(() => setControlsVisible(false), 5000);
+    return () => clearTimeout(t);
+  }, [isVideo, status, controlsVisible]);
+
+  // ── Media elements ───────────────────────────────────────────────────────
+
+  const remoteHasVideo =
+    isVideo && remoteMedia.video && !!remoteStream && remoteStream.getVideoTracks().length > 0;
+  const bigStream = swapped ? localStream : remoteStream;
+  const smallStream = swapped ? remoteStream : localStream;
+  const isConnectedLike = status === 'connected' || status === 'reconnecting';
+
+  // Before the other person joins, show your own camera full-screen (like WhatsApp)
+  const showLocalFull = isVideo && !isConnectedLike;
+
+  useAttachStream(bigVideoRef, showLocalFull ? localStream : bigStream, () => setNeedsTap(true));
+  useAttachStream(smallVideoRef, showLocalFull ? null : smallStream);
+  useAttachStream(remoteAudioRef, isVideo ? null : remoteStream, () => setNeedsTap(true));
+
+  const unlockAudio = () => {
+    setNeedsTap(false);
+    bigVideoRef.current?.play().catch(() => {});
+    remoteAudioRef.current?.play().catch(() => {});
   };
 
-  // ── Error screen ──────────────────────────────────────────────────────────
-  if (fetchError) {
+  // ── Controls ─────────────────────────────────────────────────────────────
+
+  const toggleMic = () => {
+    const next = !micOn;
+    engineRef.current?.setMicEnabled(next);
+    setMicOn(next);
+  };
+
+  const toggleCam = () => {
+    const next = !camOn;
+    engineRef.current?.setCameraEnabled(next);
+    setCamOn(next);
+  };
+
+  const flipCamera = async () => {
+    const st = await engineRef.current?.switchCamera();
+    if (st) {
+      setLocalStream(new MediaStream(st.getTracks()));
+      setFacing(engineRef.current!.cameraFacing);
+    }
+  };
+
+  // ── Labels ───────────────────────────────────────────────────────────────
+
+  const statusLabel = (() => {
+    switch (status) {
+      case 'starting':
+        return isVideo ? 'Starting camera…' : 'Starting microphone…';
+      case 'waiting':
+        return isCaller ? 'Ringing…' : 'Connecting…';
+      case 'connecting':
+        return 'Connecting…';
+      case 'connected':
+        return fmt(durationSec);
+      case 'reconnecting':
+        return 'Reconnecting…';
+      case 'declined':
+        return 'Call declined';
+      case 'noanswer':
+        return 'No answer';
+      case 'ended':
+        return 'Call ended';
+      case 'failed':
+        return 'Call failed';
+    }
+  })();
+
+  // ── Error screen ─────────────────────────────────────────────────────────
+
+  if (status === 'failed') {
     return (
-      <div className="fixed inset-0 z-[10002] bg-slate-950/95 flex items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-4">
-            <AlertCircle className="w-6 h-6" />
+      <div className="fixed inset-0 z-[10002] bg-slate-950 flex items-center justify-center p-6 text-center">
+        <div className="max-w-sm w-full">
+          <div className="w-16 h-16 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-5">
+            <AlertCircle className="w-8 h-8" />
           </div>
-          <h3 className="text-base font-bold text-white mb-2">
-            Video Room Unavailable
-          </h3>
-          <p className="text-xs text-slate-300 leading-relaxed mb-6">
-            {fetchError}
-          </p>
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={handleRetry}
-              className="flex-1 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-95 text-slate-950 font-black text-xs transition-all flex items-center justify-center space-x-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry Connection</span>
-            </button>
-            <button
-              onClick={handleEndCall}
-              className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all"
-            >
-              Cancel
-            </button>
-          </div>
+          <h3 className="text-lg font-bold text-white mb-2">Call couldn't start</h3>
+          <p className="text-sm text-slate-300 leading-relaxed mb-8">{errorText}</p>
+          <button
+            onClick={() => finish('ended', true, 0)}
+            className="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm"
+          >
+            Close
+          </button>
         </div>
       </div>
     );
   }
 
-  // ── Loading screen ────────────────────────────────────────────────────────
-  if (isLoading || !roomUrl) {
-    return (
-      <div className="fixed inset-0 z-[10002] bg-slate-950 flex flex-col items-center justify-center p-6 text-center select-none">
-        <div className="relative w-16 h-16 mb-4 flex items-center justify-center">
-          <span className="absolute inset-0 rounded-full bg-teal-500/20 animate-ping" />
-          <div className="w-12 h-12 rounded-full bg-slate-900 border border-teal-500/40 flex items-center justify-center shadow-xl">
-            <Loader2 className="w-6 h-6 text-teal-400 animate-spin" />
+  // ── Avatar block (voice calls, or when the remote camera is off) ─────────
+
+  const avatarBlock = (
+    <div className="flex flex-col items-center text-center px-6">
+      <div className="relative mb-5">
+        {status === 'waiting' && (
+          <span className="absolute inset-0 rounded-full bg-teal-400/25 animate-ping" />
+        )}
+        {remoteAvatar ? (
+          <img
+            src={remoteAvatar}
+            alt=""
+            className="relative w-28 h-28 rounded-full object-cover border-4 border-white/10 shadow-2xl"
+          />
+        ) : (
+          <div className="relative w-28 h-28 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-3xl font-black text-white border-4 border-white/10 shadow-2xl">
+            {initials(remoteName)}
           </div>
+        )}
+      </div>
+      <h2 className="text-2xl font-bold text-white mb-1.5">{remoteName}</h2>
+      <p className="text-sm text-slate-300">
+        {isVideo && isConnectedLike && !remoteMedia.video ? 'Camera off' : statusLabel}
+      </p>
+    </div>
+  );
+
+  const ctrlBtn = (active: boolean) =>
+    `w-14 h-14 rounded-full flex items-center justify-center transition-all active:scale-90 backdrop-blur-md ${
+      active ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-white text-slate-900'
+    }`;
+
+  return (
+    <div
+      className="fixed inset-0 z-[10002] bg-black overflow-hidden select-none"
+      onClick={() => setControlsVisible(true)}
+    >
+      {/* Remote audio for voice calls */}
+      {!isVideo && <audio ref={remoteAudioRef} autoPlay playsInline />}
+
+      {/* ── Main area ── */}
+      {isVideo ? (
+        <>
+          <video
+            ref={bigVideoRef}
+            autoPlay
+            playsInline
+            muted={showLocalFull || swapped}
+            className={`absolute inset-0 w-full h-full object-cover bg-black ${
+              (showLocalFull || swapped) && facing === 'user' ? '-scale-x-100' : ''
+            } ${
+              showLocalFull
+                ? camOn && localStream ? 'opacity-100' : 'opacity-0'
+                : swapped
+                ? camOn ? 'opacity-100' : 'opacity-0'
+                : remoteHasVideo ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+          {/* Avatar when there's nothing to show in the big area */}
+          {(showLocalFull ? !camOn || !localStream : swapped ? !camOn : !remoteHasVideo) && (
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-slate-900 to-black">
+              {avatarBlock}
+            </div>
+          )}
+          {/* Darken top for readable text */}
+          <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/70 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+        </>
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-teal-900 via-slate-900 to-black">
+          {avatarBlock}
         </div>
-        <h3 className="text-base font-black text-white mb-1">
-          Calling {remoteDisplayName}...
-        </h3>
-        <p className="text-xs text-slate-400 max-w-xs mb-6">
-          {retryCount > 0
-            ? `Retrying connection (attempt ${retryCount + 1})...`
-            : 'Setting up encrypted video consultation room'}
-        </p>
-        <button
-          onClick={handleEndCall}
-          className="px-5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center space-x-1.5 transition-all"
+      )}
+
+      {/* ── Top bar: name + status (video) ── */}
+      {isVideo && (
+        <div
+          className={`absolute top-0 inset-x-0 pt-[max(env(safe-area-inset-top),1rem)] px-5 text-center transition-opacity duration-300 ${
+            controlsVisible || !isConnectedLike ? 'opacity-100' : 'opacity-0'
+          }`}
         >
-          <PhoneOff className="w-3.5 h-3.5" />
-          <span>Cancel</span>
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-white/70 mb-1">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>End-to-end encrypted</span>
+          </div>
+          <h2 className="text-lg font-bold text-white drop-shadow">{remoteName}</h2>
+          <p className="text-sm text-white/85 drop-shadow">{statusLabel}</p>
+        </div>
+      )}
+
+      {/* ── Small self-view (picture-in-picture) — tap to swap ── */}
+      {isVideo && isConnectedLike && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setSwapped((v) => !v);
+          }}
+          className="absolute right-4 top-[max(calc(env(safe-area-inset-top)+5.5rem),6.5rem)] w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl bg-slate-800 z-10"
+          title="Tap to swap"
+        >
+          <video
+            ref={smallVideoRef}
+            autoPlay
+            playsInline
+            muted={!swapped}
+            className={`w-full h-full object-cover ${!swapped && facing === 'user' ? '-scale-x-100' : ''} ${
+              (swapped ? remoteHasVideo : camOn) ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+          {!(swapped ? remoteHasVideo : camOn) && (
+            <div className="absolute inset-0 flex items-center justify-center text-white/70">
+              <VideoOff className="w-6 h-6" />
+            </div>
+          )}
+        </button>
+      )}
+
+      {/* Reconnecting banner */}
+      {status === 'reconnecting' && (
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-4 py-2 rounded-full bg-black/60 text-white text-sm font-semibold z-20">
+          Reconnecting…
+        </div>
+      )}
+
+      {/* Browser blocked autoplay with sound */}
+      {needsTap && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            unlockAudio();
+          }}
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 translate-y-10 px-5 py-3 rounded-full bg-teal-500 text-slate-950 font-bold text-sm flex items-center gap-2 z-30 shadow-xl"
+        >
+          <Volume2 className="w-4 h-4" />
+          Tap to hear the call
+        </button>
+      )}
+
+      {/* ── Bottom controls ── */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`absolute bottom-0 inset-x-0 pb-[max(env(safe-area-inset-bottom),1.75rem)] pt-4 flex items-center justify-center gap-5 z-20 transition-all duration-300 ${
+          controlsVisible || !isConnectedLike || !isVideo ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none'
+        }`}
+      >
+        {isVideo && (
+          <button onClick={flipCamera} className={ctrlBtn(true)} title="Switch camera">
+            <SwitchCamera className="w-6 h-6" />
+          </button>
+        )}
+        {isVideo && (
+          <button onClick={toggleCam} className={ctrlBtn(camOn)} title={camOn ? 'Turn camera off' : 'Turn camera on'}>
+            {camOn ? <VideoIcon className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
+          </button>
+        )}
+        <button onClick={toggleMic} className={ctrlBtn(micOn)} title={micOn ? 'Mute' : 'Unmute'}>
+          {micOn ? <Mic className="w-6 h-6" /> : <MicOff className="w-6 h-6" />}
+        </button>
+        <button
+          onClick={handleHangupClick}
+          className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-90 flex items-center justify-center shadow-lg shadow-rose-600/40 transition-all"
+          title="End call"
+        >
+          <PhoneOff className="w-7 h-7 text-white" />
         </button>
       </div>
-    );
-  }
-
-  // ── Active call ───────────────────────────────────────────────────────────
-  return (
-    <VideoCall
-      roomUrl={roomUrl}
-      token={token}
-      userName={
-        memberName?.trim() ||
-        (userRole === 'doctor' ? 'Doctor' : 'Patient')
-      }
-      title={remoteDisplayName}
-      subtitle={callType === 'video' ? 'Video Consultation' : 'Voice Call'}
-      callType={callType}
-      onLeave={handleEndCall}
-      onError={(err) => {
-        console.error('[VideoCall component error]', err);
-        setFetchError(err.message);
-        setRoomUrl(null);
-      }}
-    />
+    </div>
   );
 };

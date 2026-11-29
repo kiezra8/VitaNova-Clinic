@@ -4,7 +4,6 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createDailyRoom } from '../api/daily/room';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -546,13 +545,6 @@ app.get('/api/calls/poll/:sessionId', (req: Request, res: Response) => {
     .map((s) => s.payload);
 
   res.json({ ok: true, signals: matching, serverTime: Date.now() });
-});
-
-// 12. Daily.co Video Calling: Create or retrieve private room and issue access token
-// (shared with the Vercel serverless function in api/daily/room.ts)
-app.post('/api/daily/room', async (req: Request, res: Response) => {
-  const result = await createDailyRoom(process.env.DAILY_API_KEY, req.body || {});
-  res.status(result.status).json(result.body);
 });
 
 // Clean up stale session signals every 60s

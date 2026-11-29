@@ -337,6 +337,7 @@ export const App: React.FC = () => {
   });
   const [activeCallSessionId, setActiveCallSessionId] = useState<string | null>(sessionIdFromUrl || null);
   const [activeCallerName, setActiveCallerName] = useState<string>('Patient');
+  const [isCallInitiator, setIsCallInitiator] = useState(false);
 
   // Initialize DB, Network subscriptions, and restore Supabase Auth session
   useEffect(() => {
@@ -901,6 +902,7 @@ export const App: React.FC = () => {
     setActiveCallSessionId(newSessionId);
     setActiveCallClinician(clinician);
     setCallType(type);
+    setIsCallInitiator(true);
 
     const callerDisplayName = isDoctorLoggedIn
       ? (loggedInDoctor?.name || 'Dr. Israel Kisakye')
@@ -1306,6 +1308,7 @@ export const App: React.FC = () => {
           clinician={activeCallClinician}
           callType={callType}
           userRole={isDoctorLoggedIn ? 'doctor' : 'patient'}
+          isCaller={isCallInitiator}
           memberName={isDoctorLoggedIn ? (loggedInDoctor?.name || 'Dr. Israel Kisakye') : (patient?.fullName || 'Patient')}
           callerName={activeCallerName}
           sessionId={activeCallSessionId || undefined}
@@ -1391,6 +1394,7 @@ export const App: React.FC = () => {
                     setCallType(incomingCall.callType);
                     setActiveCallSessionId(incomingCall.sessionId || null);
                     setActiveCallerName(incomingCall.callerName || 'Patient');
+                    setIsCallInitiator(false);
                     setIncomingCall(null);
                   }}
                   className="w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 flex items-center justify-center shadow-lg shadow-emerald-500/30 transition-all"
