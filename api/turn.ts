@@ -18,7 +18,7 @@
  * Set these in Vercel → Settings → Environment Variables (and .env for local dev).
  * Kept free of relative imports so Vercel can bundle it on its own.
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 const CREDENTIAL_TTL_SEC = 12 * 60 * 60; // 12 hours — longer than any consultation
 
@@ -30,7 +30,8 @@ export interface TurnResult {
 /** Time-limited credentials for our own coturn server (TURN REST API scheme). */
 export function selfHostedIceServers(host: string, secret: string, ttlSec = CREDENTIAL_TTL_SEC) {
   const expiry = Math.floor(Date.now() / 1000) + ttlSec;
-  const username = `${expiry}:vitanova`;
+  // Unique per pass, so each caller gets their own allocation quota on the relay
+  const username = `${expiry}:vitanova-${randomBytes(6).toString('hex')}`;
   const credential = createHmac('sha1', secret).update(username).digest('base64');
   return [
     { urls: [`stun:${host}:3478`] },

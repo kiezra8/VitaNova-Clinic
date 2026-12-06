@@ -62,7 +62,7 @@ static-auth-secret=$SECRET
 stale-nonce=600
 
 # Limits: plenty for 1:1 consultations, stops abuse
-user-quota=12
+user-quota=30
 total-quota=1200
 
 # Security: no admin console, no TLS (needs a domain + certificate), never relay into private networks
