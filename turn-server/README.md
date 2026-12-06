@@ -30,7 +30,9 @@ The relay is [coturn](https://github.com/coturn/coturn), a free, open-source TUR
    TURN_HOST=203.0.113.10
    TURN_SECRET=...64 characters...
    ```
-4. **Add both values in Vercel**: Settings → Environment Variables, ticked for Production,
+4. **Add both values to each site that hosts the app.** On Cloudflare Pages: Workers & Pages →
+   your project → Settings → Variables and Secrets (make `TURN_SECRET` a Secret), then redeploy.
+   On Vercel: Settings → Environment Variables, ticked for Production,
    Preview and Development. Then **redeploy**. For local development, add them to `.env`.
 
 That's it. The app's `/api/turn` endpoint now signs a short-lived relay pass for each call
