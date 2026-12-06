@@ -48,7 +48,7 @@ type Signal =
 
 /** STUN finds each device's public address. TURN relays media when a network blocks
  *  direct device-to-device connections (common on mobile data).
- *  By default credentials come from our /api/turn endpoint (Cloudflare). Or set:
+ *  By default credentials come from our /api/turn endpoint (own coturn server or Cloudflare). Or set:
  *   - VITE_TURN_CREDENTIALS_URL: an endpoint returning an array of ICE servers
  *     (e.g. Metered: https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>)
  *   - or VITE_TURN_URL / VITE_TURN_USERNAME / VITE_TURN_CREDENTIAL for a fixed server. */
@@ -62,34 +62,38 @@ let iceCache: { servers: RTCIceServer[]; at: number } | null = null;
 export async function loadIceServers(): Promise<RTCIceServer[]> {
   if (iceCache && Date.now() - iceCache.at < 10 * 60_000) return iceCache.servers;
   const env = import.meta.env;
-  const servers = [...BASE_ICE];
 
-  const turnUrls = String(env.VITE_TURN_URL || '')
-    .split(',')
-    .map((u: string) => u.trim())
-    .filter(Boolean);
-  if (turnUrls.length) {
-    servers.push({ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL });
-  }
-
-  // Default: our own /api/turn endpoint (Cloudflare TURN, see api/turn.ts)
+  // 1. Relay passes from our own /api/turn endpoint (own coturn server, or Cloudflare)
+  const fetched: RTCIceServer[] = [];
   const credUrl = String(env.VITE_TURN_CREDENTIALS_URL || '/api/turn').trim();
   if (credUrl) {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(credUrl, { signal: ctrl.signal });
+      const res = await fetch(credUrl, { signal: ctrl.signal, cache: 'no-store' });
       clearTimeout(timer);
       if (res.ok) {
         const data = await res.json();
         const list = Array.isArray(data) ? data : data?.iceServers;
-        if (Array.isArray(list)) servers.push(...list);
+        if (Array.isArray(list)) fetched.push(...list);
       }
     } catch (e) {
       console.warn('[PeerCall] could not load TURN credentials', e);
     }
   }
 
+  // 2. Optional fixed TURN server from build-time env
+  const turnUrls = String(env.VITE_TURN_URL || '')
+    .split(',')
+    .map((u: string) => u.trim())
+    .filter(Boolean);
+  const fixed: RTCIceServer[] = turnUrls.length
+    ? [{ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL }]
+    : [];
+
+  // With our own relay configured, use only our servers (no public STUN).
+  // Otherwise fall back to free public STUN so direct calls still work.
+  const servers = fetched.length ? [...fetched, ...fixed] : [...BASE_ICE, ...fixed];
   iceCache = { servers, at: Date.now() };
   return servers;
 }
@@ -153,6 +157,8 @@ export class PeerCall {
 
   async start() {
     this.setStatus('starting');
+    // Fetch relay details while the camera starts, instead of after
+    const icePromise = loadIceServers();
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -170,7 +176,7 @@ export class PeerCall {
       return;
     }
     this.opts.onLocalStream(this.localStream);
-    this.iceServers = await loadIceServers();
+    this.iceServers = await icePromise;
     if (this.closed) return;
     this.setStatus('waiting');
 

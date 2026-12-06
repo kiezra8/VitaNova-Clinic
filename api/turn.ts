@@ -1,18 +1,24 @@
 /**
- * VitaNova Clinic — TURN relay credentials (Cloudflare Realtime TURN).
+ * VitaNova Clinic — TURN relay credentials.
  *
  * GET /api/turn → { iceServers: RTCIceServer[] }
  *
  * The browser needs a TURN relay when a network (often mobile data) blocks a direct
- * device-to-device connection. Cloudflare issues short-lived relay credentials; the
- * API token that creates them must stay on the server, so the app asks this function.
+ * device-to-device connection. This endpoint hands out short-lived relay passes.
  *
- * Env (Vercel → Settings → Environment Variables, and .env for local dev):
- *   CLOUDFLARE_TURN_KEY_ID     — "Turn Token ID" from Cloudflare dashboard → Realtime → TURN
- *   CLOUDFLARE_TURN_API_TOKEN  — the matching API token
+ * Option A — our own relay server (coturn, see turn-server/README.md). Preferred.
+ *   TURN_HOST    — the relay server's public IP or domain
+ *   TURN_SECRET  — the shared secret printed by turn-server/setup.sh
+ *   Passes are signed here with HMAC-SHA1 (coturn "use-auth-secret" / TURN REST API),
+ *   so the secret never reaches the browser and each pass expires on its own.
  *
+ * Option B — Cloudflare Realtime TURN (used only if Option A isn't configured).
+ *   CLOUDFLARE_TURN_KEY_ID, CLOUDFLARE_TURN_API_TOKEN
+ *
+ * Set these in Vercel → Settings → Environment Variables (and .env for local dev).
  * Kept free of relative imports so Vercel can bundle it on its own.
  */
+import { createHmac } from 'node:crypto';
 
 const CREDENTIAL_TTL_SEC = 12 * 60 * 60; // 12 hours — longer than any consultation
 
@@ -21,10 +27,29 @@ export interface TurnResult {
   body: { iceServers?: unknown[]; error?: string };
 }
 
+/** Time-limited credentials for our own coturn server (TURN REST API scheme). */
+export function selfHostedIceServers(host: string, secret: string, ttlSec = CREDENTIAL_TTL_SEC) {
+  const expiry = Math.floor(Date.now() / 1000) + ttlSec;
+  const username = `${expiry}:vitanova`;
+  const credential = createHmac('sha1', secret).update(username).digest('base64');
+  return [
+    { urls: [`stun:${host}:3478`] },
+    {
+      urls: [`turn:${host}:3478?transport=udp`, `turn:${host}:3478?transport=tcp`],
+      username,
+      credential
+    }
+  ];
+}
+
 export async function getTurnIceServers(
   keyId: string | undefined,
-  apiToken: string | undefined
+  apiToken: string | undefined,
+  own?: { host?: string; secret?: string }
 ): Promise<TurnResult> {
+  if (own?.host && own?.secret) {
+    return { status: 200, body: { iceServers: selfHostedIceServers(own.host.trim(), own.secret.trim()) } };
+  }
   if (!keyId || !apiToken) {
     return { status: 503, body: { error: 'TURN relay is not configured.' } };
   }
@@ -70,7 +95,8 @@ export default async function handler(req: any, res: any) {
   }
   const result = await getTurnIceServers(
     process.env.CLOUDFLARE_TURN_KEY_ID,
-    process.env.CLOUDFLARE_TURN_API_TOKEN
+    process.env.CLOUDFLARE_TURN_API_TOKEN,
+    { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET }
   );
   res.setHeader('Cache-Control', 'no-store');
   return res.status(result.status).json(result.body);

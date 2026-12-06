@@ -552,7 +552,8 @@ app.get('/api/calls/poll/:sessionId', (req: Request, res: Response) => {
 app.get('/api/turn', async (_req: Request, res: Response) => {
   const result = await getTurnIceServers(
     process.env.CLOUDFLARE_TURN_KEY_ID,
-    process.env.CLOUDFLARE_TURN_API_TOKEN
+    process.env.CLOUDFLARE_TURN_API_TOKEN,
+    { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET }
   );
   res.setHeader('Cache-Control', 'no-store');
   res.status(result.status).json(result.body);
