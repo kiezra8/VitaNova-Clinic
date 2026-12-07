@@ -3,14 +3,14 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #090e17;
-  color: #f1f5f9;
+  background-color: #ffffff;
+  color: #0f172a;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -23,11 +23,11 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #090e17;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 
@@ -84,3 +84,7 @@ body.low-bandwidth img {
 .pt-safe {
   padding-top: env(safe-area-inset-top, 1rem);
 }
+
+/* Horizontal chip rows: scroll without showing a bar */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

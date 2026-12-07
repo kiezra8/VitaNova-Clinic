@@ -377,16 +377,10 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
                   {patient.fullName || 'Patient Profile'}
                 </h1>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-                  MRN: {patient.id}
-                </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                   Blood: {patient.bloodGroup || 'O+'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Patient Demographics & Electronic Health Record
-              </p>
             </div>
           </div>
 
@@ -396,7 +390,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-all flex items-center space-x-1.5"
             >
               <Edit2 className="w-3.5 h-3.5 text-teal-600" />
-              <span>{isEditingDemographics ? 'Close Edit' : 'Edit Demographics'}</span>
+              <span>{isEditingDemographics ? 'Close' : 'Edit'}</span>
             </button>
 
             {/* Scan Previous Medical Documents */}
@@ -405,7 +399,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all flex items-center space-x-1.5 shadow-sm active:scale-95"
             >
               <Camera className="w-3.5 h-3.5" />
-              <span>Scan Document</span>
+              <span>Scan</span>
             </button>
 
             {/* Print Summary */}
@@ -424,7 +418,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-extrabold text-xs shadow-sm shadow-teal-500/20 transition-all flex items-center space-x-1.5"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Clinical Entry</span>
+                <span>Add entry</span>
               </button>
             )}
           </div>
@@ -557,26 +551,26 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-bold text-xs flex items-center space-x-1.5 shadow-sm"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{isSavingDemographics ? 'Saving...' : 'Save Demographics'}</span>
+                <span>{isSavingDemographics ? 'Saving…' : 'Save'}</span>
               </button>
             </div>
           </form>
         ) : (
           <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-400 block font-semibold uppercase">Date of Birth</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Date of Birth</span>
               <span className="font-bold text-slate-800">{patient.dateOfBirth || 'Not specified'}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-400 block font-semibold uppercase">Gender</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Gender</span>
               <span className="font-bold text-slate-800">{patient.sex || 'Female'}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-400 block font-semibold uppercase">Phone</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Phone</span>
               <span className="font-bold text-slate-800">{patient.phone || 'Not provided'}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-400 block font-semibold uppercase">Location</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Location</span>
               <span className="font-bold text-slate-800">{patient.location || 'Kampala, Uganda'}</span>
             </div>
           </div>
@@ -590,16 +584,10 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             <div className="flex items-center space-x-2">
               <Target className="w-5 h-5 text-teal-600" />
               <h2 className="text-base font-extrabold text-slate-900">
-                Prescribed Care Plan: {carePlan.condition}
+                Care plan: {carePlan.condition}
               </h2>
             </div>
-            <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-              Clinician Authored • Read-Only
-            </span>
           </div>
-          <p className="text-xs text-slate-500">
-            Formulated by {carePlan.careTeam?.[0]?.name || 'Attending Clinician'} ({carePlan.careTeam?.[0]?.role || 'Doctor'})
-          </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
             {carePlan.goals?.slice(0, 4).map((g, idx) => (
@@ -617,10 +605,10 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
             <input
               type="text"
-              placeholder="Search records, diagnoses, lab results, prescriptions..."
+              placeholder="Search records"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-teal-500"
@@ -628,61 +616,13 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 text-xs"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
-            <select
-              value={selectedDoctor}
-              onChange={(e) => setSelectedDoctor(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-700 focus:outline-none focus:border-teal-500"
-            >
-              <option value="all">All Clinicians</option>
-              {uniqueDoctors.map((doc) => (
-                <option key={doc} value={doc}>
-                  {doc}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as any)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-700 focus:outline-none focus:border-teal-500"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-            </select>
-
-            <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
-              <button
-                onClick={() => setViewMode('timeline')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition-all ${
-                  viewMode === 'timeline'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline text-[11px]">Timeline</span>
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition-all ${
-                  viewMode === 'table'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline text-[11px]">Table</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* Category Pills Bar */}
@@ -704,7 +644,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 <span>{cat.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isSelected ? 'bg-white/20 text-white font-extrabold' : 'bg-slate-100 text-slate-500'
+                    isSelected ? 'bg-white/20 text-slate-900 font-extrabold' : 'bg-slate-100 text-slate-500'
                   }`}
                 >
                   {cat.count}
@@ -718,12 +658,10 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
       {/* ── 4. RECORDS DISPLAY SECTION ── */}
       {filteredRecords.length === 0 ? (
         <div className="bg-white rounded-3xl border border-dashed border-slate-200 p-12 text-center space-y-3">
-          <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">No Clinical Records Found</h3>
+          <FileText className="w-10 h-10 text-slate-600 mx-auto" />
+          <h3 className="text-base font-bold text-slate-800">No records yet</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {allRecords.length === 0
-              ? 'No clinical records documented yet. You can scan previous medical sheets, lab tests, and prescriptions to store them safely here.'
-              : 'No entries match your search query.'}
+            {allRecords.length === 0 ? 'Scan a lab sheet, report or prescription to keep it here.' : 'Nothing matches your search.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <button
@@ -753,7 +691,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   <span>{monthYear}</span>
                 </span>
                 <div className="h-px bg-slate-200 flex-1" />
-                <span className="text-[11px] text-slate-400 font-semibold">{monthRecords.length} records</span>
+                <span className="text-[11px] text-slate-500 font-semibold">{monthRecords.length} records</span>
               </div>
 
               <div className="space-y-3">
@@ -796,7 +734,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                               </>
                             ) : (
                               <>
-                                <Copy className="w-3 h-3 text-slate-400" />
+                                <Copy className="w-3 h-3 text-slate-500" />
                                 <span>Copy</span>
                               </>
                             )}
@@ -841,7 +779,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                         </div>
                       )}
 
-                      <div className="pt-1 flex items-center justify-between text-[11px] text-slate-400">
+                      <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500">
                         <span className="flex items-center space-x-1">
                           <Building2 className="w-3 h-3" />
                           <span>{entry.clinicBranch}</span>
@@ -1016,7 +954,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 <h3 className="text-base font-bold text-slate-900">VitaNova Patient Medical Summary</h3>
                 <p className="text-[11px] text-slate-500">Official Clinical Summary for {patient.fullName}</p>
               </div>
-              <button onClick={() => setShowExportModal(false)} className="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+              <button onClick={() => setShowExportModal(false)} className="text-slate-500 hover:text-slate-700 text-lg">✕</button>
             </div>
 
             <div className="space-y-4 text-xs text-slate-800">
@@ -1030,7 +968,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               <div>
                 <h4 className="font-bold text-slate-900 mb-1">Clinical Record History ({allRecords.length} entries)</h4>
                 {allRecords.length === 0 ? (
-                  <p className="text-slate-400 italic">No entries recorded yet.</p>
+                  <p className="text-slate-500 italic">No entries recorded yet.</p>
                 ) : (
                   <div className="divide-y divide-slate-100">
                     {allRecords.map((r) => (
@@ -1079,7 +1017,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   setShowScanModal(false);
                   setScanPreviewUrl(null);
                 }}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-slate-500 hover:text-slate-700 p-1"
               >
                 <X className="w-5 h-5" />
               </button>

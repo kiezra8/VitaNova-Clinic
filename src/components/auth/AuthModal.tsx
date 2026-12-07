@@ -14,7 +14,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { db } from '../../lib/db';
-import { signInDoctor, signOutDoctor, fetchClinicianByEmail } from '../../lib/supabase';
+import { signInDoctor, signOutDoctor, fetchClinicianByEmail, signInPatient, signUpPatient, savePatientProfile } from '../../lib/supabase';
 import { PatientProfile, HealthcareWorker } from '../../types';
 
 interface AuthModalProps {
@@ -175,27 +175,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       // PATIENT FLOW
       if (role === 'patient') {
         if (action === 'signin') {
-          // Find existing patient by email or phone in IndexedDB
-          const existingPatients = await db.patients.toArray();
-          const matched = existingPatients.find(
-            (p) =>
-              (p.email && p.email.toLowerCase() === cleanEmail) ||
-              (p.phone && p.phone.replace(/\s+/g, '') === phone.replace(/\s+/g, ''))
-          );
+          if (!cleanEmail || !cleanPass) {
+            setErrorMessage('Enter your email and password.');
+            return;
+          }
+          const { patient: online, error } = await signInPatient(cleanEmail, cleanPass);
+          let signedIn = online as PatientProfile | null;
 
-          if (matched) {
-            setSuccessMessage(`Welcome back, ${matched.fullName}!`);
-            setTimeout(() => {
-              onPatientLogin(matched);
-              onClose();
-            }, 500);
+          if (!signedIn) {
+            // Accounts created before online sign-in existed only live on this device:
+            // move them online with the password entered now.
+            const local = (await db.patients.toArray()).find(
+              (p) => p.email && p.email.toLowerCase() === cleanEmail
+            );
+            if (local && cleanPass.length >= 6) {
+              const res = await signUpPatient(local, cleanPass);
+              if (!res.error) signedIn = local;
+            }
+          }
+
+          if (!signedIn) {
+            setErrorMessage(
+              error && /invalid login/i.test(error)
+                ? 'Wrong email or password.'
+                : error || 'Wrong email or password.'
+            );
             return;
           }
 
-          // If no patient found, prompt to create account
-          setErrorMessage(
-            'Account not found. Please click "Create Account" below to register in under 1 minute.'
-          );
+          await db.patients.put(signedIn);
+          setSuccessMessage(`Welcome back, ${signedIn.fullName}!`);
+          const who = signedIn;
+          setTimeout(() => {
+            onPatientLogin(who);
+            onClose();
+          }, 400);
           return;
         } else {
           // PATIENT SIGN UP
@@ -203,8 +217,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             setErrorMessage('Please enter your full name.');
             return;
           }
-          if (cleanPass.length < 4) {
-            setErrorMessage('Please set a password of at least 4 characters.');
+          if (cleanPass.length < 6) {
+            setErrorMessage('Password must be at least 6 characters.');
             return;
           }
 
@@ -212,36 +226,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           const newPatient: PatientProfile = {
             id: patId,
             fullName: fullName.trim(),
-            dateOfBirth: dateOfBirth || '1995-01-01',
+            dateOfBirth: dateOfBirth || '',
             sex,
             phone: phone.trim(),
-            email: cleanEmail || `${patId}@vitanova.ug`,
-            location: location.trim() || 'Kampala, Uganda',
+            email: cleanEmail,
+            location: location.trim(),
             emergencyContact: {
-              name: 'Next of Kin',
-              relationship: 'Family',
-              phone: phone.trim() || '+256 700 000 000'
+              name: '',
+              relationship: '',
+              phone: ''
             },
             bloodGroup,
             allergies: [],
             medicalConditions: [],
             currentMedications: [],
-            profileImage:
-              profilePictureUrl ||
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+            profileImage: profilePictureUrl || '',
             consentGiven: true,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
-            syncStatus: 'pending'
+            syncStatus: 'synced'
           };
 
-          await db.patients.add(newPatient);
+          const res = await signUpPatient(newPatient, cleanPass);
+          if (res.error) {
+            setErrorMessage(res.error);
+            return;
+          }
+          await db.patients.put(newPatient);
+          await savePatientProfile(newPatient);
 
-          setSuccessMessage(`Welcome to VitaNova Clinic, ${newPatient.fullName}!`);
+          setSuccessMessage(`Welcome, ${newPatient.fullName}!`);
           setTimeout(() => {
             onPatientLogin(newPatient);
             onClose();
-          }, 600);
+          }, 400);
           return;
         }
       }
@@ -255,25 +273,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4 my-auto relative">
+      <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4 my-auto relative">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg bg-slate-800/80 border border-slate-700"
+          className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 p-1 rounded-lg bg-slate-50 border border-slate-200"
         >
           <X className="w-4 h-4" />
         </button>
 
         {/* Call Prompt Notice */}
         {callPromptMessage && (
-          <div className="p-3 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center space-x-2 text-xs text-teal-300">
-            <Sparkles className="w-4 h-4 shrink-0 text-teal-400 animate-pulse" />
+          <div className="p-3 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center space-x-2 text-xs text-teal-700">
+            <Sparkles className="w-4 h-4 shrink-0 text-teal-600 animate-pulse" />
             <span>{callPromptMessage}</span>
           </div>
         )}
 
         {/* Portal Role Tabs: Patient vs Doctor */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-800/80 border border-slate-700/60 text-xs font-bold">
+        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold">
           <button
             type="button"
             onClick={() => {
@@ -283,11 +301,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             className={`py-2 rounded-xl flex items-center justify-center space-x-1.5 transition-all ${
               role === 'patient'
                 ? 'bg-teal-500 text-slate-950 shadow-md font-black'
-                : 'text-slate-400 hover:text-white'
+                : 'text-slate-500 hover:text-slate-900'
             }`}
           >
             <User className="w-3.5 h-3.5" />
-            <span>Patient Portal</span>
+            <span>Patient</span>
           </button>
           <button
             type="button"
@@ -299,34 +317,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             className={`py-2 rounded-xl flex items-center justify-center space-x-1.5 transition-all ${
               role === 'doctor'
                 ? 'bg-teal-500 text-slate-950 shadow-md font-black'
-                : 'text-slate-400 hover:text-white'
+                : 'text-slate-500 hover:text-slate-900'
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
-            <span>Doctor Portal</span>
+            <span>Doctor</span>
           </button>
         </div>
 
         {/* Title & Action Switcher */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
           <div>
-            <h3 className="text-base font-extrabold text-white">
+            <h3 className="text-base font-extrabold text-slate-900">
               {role === 'doctor'
                 ? action === 'signin'
                   ? 'Doctor Sign In'
                   : 'Register New Doctor'
                 : action === 'signin'
-                ? 'Patient Sign In'
-                : 'Create Patient Account'}
+                ? 'Sign In'
+                : 'Create Account'}
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              {role === 'doctor'
-                ? 'Access consultation calls & patient clinical triage'
-                : 'Consult doctors, track vitals & book doorstep healthcare'}
-            </p>
           </div>
 
-          <div className="flex rounded-lg bg-slate-800 p-0.5 text-[11px] font-semibold border border-slate-700">
+          <div className="flex rounded-lg bg-slate-50 p-0.5 text-[11px] font-semibold border border-slate-200">
             <button
               type="button"
               onClick={() => {
@@ -334,7 +347,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setErrorMessage(null);
               }}
               className={`px-2 py-1 rounded-md transition-colors ${
-                action === 'signin' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
+                action === 'signin' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Sign In
@@ -346,7 +359,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setErrorMessage(null);
               }}
               className={`px-2 py-1 rounded-md transition-colors ${role === 'doctor' ? 'hidden' : ''} ${
-                action === 'signup' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
+                action === 'signup' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Sign Up
@@ -358,9 +371,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3">
           {/* PROFILE PICTURE UPLOAD FOR DOCTOR SIGNUP (or Patient) */}
           {action === 'signup' && (
-            <div className="flex items-center space-x-4 p-3 rounded-2xl bg-slate-800/50 border border-slate-700/60">
+            <div className="flex items-center space-x-4 p-3 rounded-2xl bg-slate-50 border border-slate-200">
               <div className="relative group shrink-0">
-                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-800 border-2 border-teal-500/40 flex items-center justify-center">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-50 border-2 border-teal-500/40 flex items-center justify-center">
                   {profilePreview ? (
                     <img
                       src={profilePreview}
@@ -389,19 +402,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-white">
+                <p className="text-xs font-bold text-slate-900">
                   {role === 'doctor' ? 'Doctor Profile Photo' : 'Profile Photo'}
-                </p>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  Upload your photo to appear on video calls and clinical records.
                 </p>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="mt-1.5 inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-700 text-[10px] font-semibold text-teal-300 hover:bg-slate-600"
+                  className="mt-1.5 inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[10px] font-semibold text-teal-700 hover:bg-slate-200"
                 >
                   <Upload className="w-3 h-3" />
-                  <span>Choose Photo File</span>
+                  <span>Choose photo</span>
                 </button>
               </div>
             </div>
@@ -410,7 +420,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Full Name for Sign Up */}
           {action === 'signup' && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                 {role === 'doctor' ? 'Full Doctor Name (e.g. Dr. Jane Kigozi)' : 'Full Name'}
               </label>
               <input
@@ -419,7 +429,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={role === 'doctor' ? 'Dr. Name' : 'Your Full Name'}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
             </div>
           )}
@@ -428,23 +438,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {role === 'doctor' && action === 'signup' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Specialty</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Specialty</label>
                 <input
                   type="text"
                   value={specialty}
                   onChange={(e) => setSpecialty(e.target.value)}
                   placeholder="e.g. Cardiologist"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Fee (UGX)</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Fee (UGX)</label>
                 <input
                   type="number"
                   value={feeUGX}
                   onChange={(e) => setFeeUGX(Number(e.target.value))}
                   placeholder="45000"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 />
               </div>
             </div>
@@ -452,8 +462,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Email Input */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-              Email Address {role === 'doctor' ? '(Clinic / Doctor Email)' : ''}
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              Email
             </label>
             <div className="relative">
               <Mail className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
@@ -463,15 +473,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={role === 'doctor' ? 'doctor@vitanova.ug' : 'patient@example.com'}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
             </div>
           </div>
 
           {/* Phone Number (Sign up or patient sign in) */}
-          {(action === 'signup' || role === 'patient') && (
+          {action === 'signup' && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">Phone Number</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Phone Number</label>
               <div className="relative">
                 <Phone className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
                 <input
@@ -479,7 +489,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+256 700 000 000"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 />
               </div>
             </div>
@@ -489,11 +499,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {role === 'patient' && action === 'signup' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Blood Group</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Blood Group</label>
                 <select
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value as any)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 >
                   <option value="O+">O+</option>
                   <option value="O-">O-</option>
@@ -506,13 +516,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">Location / District</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Location / District</label>
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Kampala, Uganda"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 />
               </div>
             </div>
@@ -520,7 +530,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Password Input */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">Password</label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Password</label>
             <div className="relative">
               <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
               <input
@@ -529,22 +539,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
             </div>
           </div>
 
           {/* Messages */}
           {errorMessage && (
-            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-[11px] text-red-300 flex items-center space-x-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-[11px] text-red-700 flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300 flex items-center space-x-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-700 flex items-center space-x-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               <span>{successMessage}</span>
             </div>
           )}
@@ -558,17 +568,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {loading ? (
               <>
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Processing...</span>
+                <span>Please wait…</span>
               </>
             ) : (
               <span>
                 {role === 'doctor'
                   ? action === 'signin'
-                    ? 'Sign In to Doctor Line'
-                    : 'Register as Doctor'
+                    ? 'Sign In'
+                    : 'Register'
                   : action === 'signin'
-                  ? 'Sign In to Patient Portal'
-                  : 'Create Patient Account & Proceed'}
+                  ? 'Sign In'
+                  : 'Create Account'}
               </span>
             )}
           </button>

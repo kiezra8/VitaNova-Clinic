@@ -216,38 +216,6 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* ── Admin & Staff Management Quick Access Banner — ONLY for authenticated admin ── */}
-      {isAdmin && (
-        <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border border-amber-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center shrink-0 border border-amber-500/40">
-              <Shield className="w-5 h-5 text-amber-600" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center space-x-1.5">
-                <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                  Admin Staff Console
-                </span>
-                <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-800 border border-amber-500/30">
-                  Staff Manager
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-600 truncate">
-                Edit doctors, nurses, midwives, physios & upload gallery photos
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-bold text-xs shadow-sm flex items-center space-x-1 transition-all"
-          >
-            <span>Edit Staff</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* ── 1. CAROUSEL ─────────────────────────────────────────────────── */}
       <div
         className="relative w-screen left-1/2 -translate-x-1/2 overflow-hidden cursor-pointer h-[230px] sm:h-[320px] lg:h-[400px]"
@@ -319,7 +287,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
               className="group text-left active:scale-[0.97] transition-transform duration-150"
               title={svc.title}
             >
-              <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200 shadow-sm group-hover:shadow-lg group-hover:border-teal-400 transition-all duration-300">
+              <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-emerald-500 shadow-sm group-hover:shadow-lg group-hover:border-emerald-600 transition-all duration-300">
                 <img
                   src={svc.image}
                   alt={svc.title}
@@ -386,7 +354,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute top-2.5 right-2.5 z-10">
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900/85 backdrop-blur-sm text-teal-300 border border-teal-500/30 shadow-md">
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white backdrop-blur-sm text-teal-700 border border-teal-500/30 shadow-md">
                     {worker.profession}
                   </span>
                 </div>
@@ -471,7 +439,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
               </div>
               <button
                 onClick={() => setSelectedWorkerForBooking(null)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition-colors"
+                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

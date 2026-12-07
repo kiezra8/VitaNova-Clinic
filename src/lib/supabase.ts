@@ -87,6 +87,102 @@ export const signInDoctor = async (email: string, password: string) => {
   return { user: data.user, session: data.session, error: null };
 };
 
+// ─── Patient accounts (Supabase Auth + member_profiles) ───────────────────────
+
+const profileRowFromPatient = (p: Record<string, any>) => ({
+  id: p.id,
+  full_name: p.fullName,
+  date_of_birth: p.dateOfBirth || null,
+  sex: p.sex || null,
+  phone: p.phone || null,
+  email: (p.email || '').toLowerCase() || null,
+  address: p.location || null,
+  location_district: p.location || null,
+  blood_group: p.bloodGroup || null,
+  allergies: p.allergies || [],
+  chronic_conditions: p.medicalConditions || [],
+  next_of_kin: p.emergencyContact?.name || null,
+  next_of_kin_phone: p.emergencyContact?.phone || null,
+  avatar_url: p.profileImage || null,
+  updated_at: new Date().toISOString()
+});
+
+export const patientFromProfileRow = (r: Record<string, any>) => ({
+  id: r.id as string,
+  fullName: r.full_name || 'Patient',
+  dateOfBirth: r.date_of_birth || '',
+  sex: (r.sex || 'Other') as 'Female' | 'Male' | 'Other',
+  phone: r.phone || '',
+  email: r.email || '',
+  location: r.address || r.location_district || '',
+  emergencyContact: { name: r.next_of_kin || '', relationship: '', phone: r.next_of_kin_phone || '' },
+  bloodGroup: (r.blood_group || 'O+') as any,
+  allergies: Array.isArray(r.allergies) ? r.allergies : [],
+  medicalConditions: Array.isArray(r.chronic_conditions) ? r.chronic_conditions : [],
+  currentMedications: [] as string[],
+  profileImage: r.avatar_url || '',
+  consentGiven: true,
+  createdAt: r.created_at || new Date().toISOString(),
+  updatedAt: r.updated_at || new Date().toISOString(),
+  syncStatus: 'synced' as const
+});
+
+/** Save a patient's profile to Supabase (member_profiles) */
+export const savePatientProfile = async (patient: Record<string, any>) => {
+  const { error } = await supabase.from('member_profiles').upsert(profileRowFromPatient(patient), { onConflict: 'id' });
+  if (error) console.error('[VitaNova] savePatientProfile error:', error.message);
+  return !error;
+};
+
+/** Create a patient login (email + password) and store the profile online */
+export const signUpPatient = async (patient: Record<string, any>, password: string): Promise<{ error: string | null }> => {
+  const { error } = await supabase.auth.signUp({
+    email: patient.email.toLowerCase().trim(),
+    password,
+    options: { data: { role: 'patient', patient_id: patient.id, full_name: patient.fullName } }
+  });
+  if (error) {
+    if (/already registered|already exists/i.test(error.message)) {
+      return { error: 'An account with this email already exists. Please sign in.' };
+    }
+    return { error: error.message };
+  }
+  await savePatientProfile(patient);
+  return { error: null };
+};
+
+/** Sign a patient in and load their profile from Supabase */
+export const signInPatient = async (
+  email: string,
+  password: string
+): Promise<{ patient: ReturnType<typeof patientFromProfileRow> | null; error: string | null }> => {
+  const cleanEmail = email.toLowerCase().trim();
+  const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+  if (error || !data.user) return { patient: null, error: error?.message || 'Sign in failed' };
+
+  const patientId = (data.user.user_metadata as any)?.patient_id as string | undefined;
+  let row: any = null;
+  if (patientId) {
+    const res = await supabase.from('member_profiles').select('*').eq('id', patientId).maybeSingle();
+    row = res.data;
+  }
+  if (!row) {
+    const res = await supabase.from('member_profiles').select('*').eq('email', cleanEmail).limit(1).maybeSingle();
+    row = res.data;
+  }
+  if (!row) {
+    await supabase.auth.signOut();
+    return { patient: null, error: 'No patient profile found for this account.' };
+  }
+  return { patient: patientFromProfileRow(row), error: null };
+};
+
+/** Remove a patient's online profile and sign them out */
+export const deletePatientAccount = async (patientId: string) => {
+  await supabase.from('member_profiles').delete().eq('id', patientId);
+  await supabase.auth.signOut();
+};
+
 /** Sign out current doctor session */
 export const signOutDoctor = async () => {
   await supabase.auth.signOut();
@@ -328,8 +424,8 @@ export const pushVitalRecord = async (memberId: string, vital: Record<string, an
       heart_rate: vital.heartRate,
       temperature: vital.temperature,
       spo2: vital.spO2,
-      weight_kg: vital.weightKg,
-      glucose_mg_dl: vital.glucoseMgDl,
+      weight_kg: vital.weightKg ?? vital.weight,
+      glucose_mg_dl: vital.glucoseMgDl ?? vital.bloodGlucose,
       notes: vital.notes,
       recorded_by: vital.recordedBy,
       recorded_by_role: vital.recordedByRole
@@ -341,6 +437,37 @@ export const pushVitalRecord = async (memberId: string, vital: Record<string, an
     console.error('[VitaNova] pushVitalRecord error:', error.message);
     return null;
   }
+  return data;
+};
+
+export const pushMedicalRecord = async (r: Record<string, any>) => {
+  const { error } = await supabase.from('medical_records').upsert(
+    {
+      id: r.id,
+      patient_id: r.patientId,
+      recorded_at: r.timestamp || new Date().toISOString(),
+      category: r.category,
+      title: r.title,
+      description: r.description || '',
+      doctor_name: r.doctorName || '',
+      doctor_role: r.doctorRole || '',
+      clinic_branch: r.clinicBranch || '',
+      attachments: r.attachments || [],
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'id' }
+  );
+  if (error) console.error('[VitaNova] pushMedicalRecord error:', error.message);
+};
+
+export const fetchMedicalRecords = async (patientId: string) => {
+  const { data, error } = await supabase
+    .from('medical_records')
+    .select('*')
+    .eq('patient_id', patientId)
+    .order('recorded_at', { ascending: false })
+    .limit(200);
+  if (error) return null;
   return data;
 };
 
@@ -521,6 +648,8 @@ export const pushSyncBatch = async (items: any[]) => {
         await pushVitalRecord(item.userId, item.payload);
       } else if (item.entity === 'homeVisit' && item.action === 'create') {
         await pushHomeCareRequest(item.userId, item.payload);
+      } else if (item.entity === 'medicalRecord') {
+        await pushMedicalRecord(item.payload);
       } else if (item.entity === 'consultation' && item.action === 'create') {
         await sendConsultationMessage(
           item.userId,

@@ -72,17 +72,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
     <div className="space-y-6 pb-20 bg-white min-h-screen">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Community Home Care</h1>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-              Bedside & Outreach
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Licensed nurses, midwives, and physiotherapists visiting homes across Greater Kampala.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold text-slate-900">Home Care</h1>
       </div>
 
       {/* Category Filter Buttons */}
@@ -102,7 +92,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
             >
               <IconComp className="w-3.5 h-3.5" />
               <span>{cat.label}</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${isActive ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500'}`}>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${isActive ? 'bg-white/25 text-slate-900' : 'bg-slate-100 text-slate-500'}`}>
                 {cat.count}
               </span>
             </button>
@@ -124,9 +114,6 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                   : 'Physiotherapists'}
               </h2>
             </div>
-            <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
-              Verified Care Staff
-            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -151,7 +138,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                   </div>
 
                   {/* Name Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/70 via-transparent to-transparent flex items-end p-2.5">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end p-2.5">
                     <div className="flex items-center space-x-1.5 min-w-0 w-full">
                       <span className="w-2.5 h-2.5 rounded-full bg-teal-400 border border-white animate-pulse shrink-0" />
                       <span className="text-xs sm:text-sm font-extrabold text-white truncate drop-shadow">
@@ -176,7 +163,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="text-center py-12 text-slate-400 text-sm bg-slate-50 rounded-2xl border border-slate-100">
+        <div className="text-center py-12 text-slate-500 text-sm bg-slate-50 rounded-2xl border border-slate-100">
           No {activeCategory === 'all' ? 'staff' : activeCategory.toLowerCase() + 's'} available yet.
         </div>
       )}
@@ -201,7 +188,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                         {req.serviceType} Visit • {req.patientName}
                       </h3>
                       <p className="text-[11px] text-slate-500 flex items-center space-x-1 mt-0.5">
-                        <MapPin className="w-3 h-3 text-slate-400" />
+                        <MapPin className="w-3 h-3 text-slate-500" />
                         <span>{req.address}</span>
                       </p>
                     </div>
@@ -223,8 +210,8 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                       className="w-11 h-11 rounded-xl object-cover border border-teal-200 shrink-0"
                     />
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{req.assignedWorkerName || 'Sister Florence Nabatanzi'}</p>
-                      <p className="text-[11px] text-teal-600 font-medium">{req.serviceType} Specialist • Verified Clinician</p>
+                      <p className="text-xs font-bold text-slate-900">{req.assignedWorkerName || 'To be assigned'}</p>
+                      <p className="text-[11px] text-teal-600 font-medium">{req.serviceType}</p>
                     </div>
                   </div>
                   <div className="text-left sm:text-right text-xs text-slate-600">
@@ -240,9 +227,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                 )}
 
                 <div className="pt-2 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-400">
-                    {req.syncStatus === 'synced' ? '✓ Synced with Server' : '⏳ Queued for Offline Sync'}
-                  </span>
+                  <span />
                   {req.status !== 'completed' && (
                     <button
                       onClick={() => {
@@ -267,7 +252,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900">Document Home Visit Completion</h3>
-              <button onClick={() => setSelectedVisitForDocumentation(null)} className="text-slate-400 hover:text-slate-900 text-xl leading-none">✕</button>
+              <button onClick={() => setSelectedVisitForDocumentation(null)} className="text-slate-500 hover:text-slate-900 text-xl leading-none">✕</button>
             </div>
             <form onSubmit={handleDocSubmit} className="space-y-4">
               <div>

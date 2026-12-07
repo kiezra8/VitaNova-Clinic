@@ -82,9 +82,9 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
   }, []);
 
   // Request GPS position
-  const requestLocation = () => {
+  const requestLocation = (silent = false) => {
     if (!navigator.geolocation) {
-      setGeoError('Geolocation is not supported by your browser');
+      if (!silent) setGeoError('Location is not available on this device.');
       return;
     }
     setIsLocating(true);
@@ -98,7 +98,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
         setIsLocating(false);
       },
       (err) => {
-        setGeoError(err.message || 'Unable to access your GPS location.');
+        if (!silent) setGeoError('Location is off. Turn it on to see the closest clinics first.');
         setIsLocating(false);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
@@ -107,7 +107,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
 
   // Try fetching GPS on component mount
   useEffect(() => {
-    requestLocation();
+    requestLocation(true);
   }, []);
 
   // Sort and filter clinics by proximity
@@ -208,31 +208,14 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
   return (
     <div className="space-y-6 pb-28 text-slate-900 bg-white min-h-screen">
       {/* ── HEADER ── */}
-      <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 rounded-2xl bg-teal-500/15 text-teal-700 flex items-center justify-center border border-teal-500/30 shrink-0">
-              <Building2 className="w-6 h-6 text-teal-700" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                  Nearby Clinics & Medical Centers
-                </h1>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-                  {clinics.length} Centers
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Verified clinics near your location with direct admin contact
-              </p>
-            </div>
-          </div>
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl font-bold text-slate-900">Nearby Clinics</h1>
 
           <div className="flex items-center gap-2">
             {/* GPS Status Button */}
             <button
-              onClick={requestLocation}
+              onClick={() => requestLocation()}
               disabled={isLocating}
               className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors border ${
                 userCoords
@@ -245,8 +228,8 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
                 {isLocating
                   ? 'Locating...'
                   : userCoords
-                  ? 'GPS Active'
-                  : 'Enable GPS'}
+                  ? 'Near me'
+                  : 'Use my location'}
               </span>
             </button>
 
@@ -264,8 +247,8 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
         </div>
 
         {/* Search bar */}
-        <div className="mt-4 relative max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="mt-3 relative">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -276,7 +259,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -286,7 +269,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
         {geoError && (
           <div className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 p-2.5 rounded-xl flex items-center space-x-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-            <span>{geoError} Clinics are listed by default order.</span>
+            <span>{geoError}</span>
           </div>
         )}
 
@@ -301,7 +284,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
       {/* ── CLINICS GRID ── */}
       {sortedClinics.length === 0 ? (
         <div className="text-center py-16 bg-slate-50 rounded-3xl border border-slate-200 p-8 space-y-2">
-          <Building2 className="w-8 h-8 text-slate-400 mx-auto" />
+          <Building2 className="w-8 h-8 text-slate-500 mx-auto" />
           <h3 className="text-sm font-bold text-slate-800">No clinics found</h3>
           <p className="text-xs text-slate-500">Try a different search or clear your filter.</p>
         </div>
@@ -325,12 +308,12 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
                   />
                   <div className="absolute top-2.5 left-2.5">
                     {clinic.distanceKm !== undefined ? (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900/85 backdrop-blur-sm text-teal-300 border border-teal-500/30 flex items-center space-x-1">
-                        <MapPin className="w-3 h-3 text-teal-400" />
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white backdrop-blur-sm text-teal-700 border border-teal-500/30 flex items-center space-x-1">
+                        <MapPin className="w-3 h-3 text-teal-600" />
                         <span>{clinic.distanceKm} km away</span>
                       </span>
                     ) : (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900/85 backdrop-blur-sm text-slate-300 border border-slate-700">
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white backdrop-blur-sm text-slate-600 border border-slate-200">
                         {clinic.city || 'Uganda'}
                       </span>
                     )}
@@ -363,7 +346,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
                       {clinic.name}
                     </h3>
                     <p className="text-xs text-slate-600 flex items-start space-x-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
                       <span>{clinic.address}</span>
                     </p>
                     <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-500">
@@ -428,7 +411,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600"
+                className="p-1 rounded-full text-slate-500 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
               </button>

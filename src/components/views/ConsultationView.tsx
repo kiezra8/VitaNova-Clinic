@@ -90,6 +90,44 @@ const formatCallDuration = (sec: number) => {
 
 type ViewTab = 'directory' | 'calls' | 'chats';
 
+interface ChatItem {
+  id: string;
+  name: string;
+  avatar?: string;
+  lastText: string;
+  at: string;
+  unread: number;
+  worker?: HealthcareWorker;
+}
+
+const listTime = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+};
+
+const initialsOf = (name: string) =>
+  name
+    .replace(/^(dr|rn|sr)\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('') || '?';
+
+const Avatar: React.FC<{ name: string; src?: string; size?: string }> = ({ name, src, size = 'w-12 h-12' }) =>
+  src ? (
+    <img src={src} alt={name} className={`${size} rounded-full object-cover shrink-0 border border-slate-200`} />
+  ) : (
+    <div className={`${size} rounded-full shrink-0 bg-teal-600 text-white font-bold text-sm flex items-center justify-center`}>
+      {initialsOf(name)}
+    </div>
+  );
+
 export const ConsultationView: React.FC<ConsultationViewProps> = ({
   clinicians,
   networkState,
@@ -110,6 +148,8 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
   const [isSending, setIsSending] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [specialtyFilter, setSpecialtyFilter] = useState<string>('all');
+  const [chatItems, setChatItems] = useState<ChatItem[]>([]);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
@@ -200,143 +240,61 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
     return () => unsub();
   }, [selectedClinician, currentUserId, scrollToBottom]);
 
-  // Load call logs (Recent calls recorded from localStorage and Supabase)
+  // ── WhatsApp-style chat list: everyone this user has texted or called, newest first ──
   useEffect(() => {
-    const loadCalls = async () => {
-      let localCalls: CallLog[] = [];
-      try {
-        const raw = localStorage.getItem('vitanova_recent_calls');
-        if (raw) localCalls = JSON.parse(raw);
-      } catch (_) {}
+    let cancelled = false;
+    const load = async () => {
+      const map = new Map<string, ChatItem>();
+      const upsert = (id: string, name: string | undefined, text: string, at: string, unread = 0) => {
+        if (!id || id === currentUserId) return;
+        const cur = map.get(id);
+        const goodName = (n?: string) => !!n && n !== 'Patient';
+        if (!cur) {
+          map.set(id, { id, name: name || 'Patient', lastText: text, at, unread });
+          return;
+        }
+        if (new Date(at).getTime() > new Date(cur.at).getTime()) {
+          cur.lastText = text;
+          cur.at = at;
+        }
+        if (!goodName(cur.name) && goodName(name)) cur.name = name!;
+        cur.unread += unread;
+      };
 
-      try {
-        const remoteCalls = await fetchCallLogs(currentUserId);
-        const combined = [...localCalls];
-        remoteCalls.forEach((rc) => {
-          if (!combined.some((c) => c.id === rc.id || (c.sessionId && c.sessionId === rc.sessionId))) {
-            combined.push(rc);
-          }
-        });
-        combined.sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
-        setCallLogs(combined);
-      } catch (_) {
-        setCallLogs(localCalls);
+      const [convs, calls] = await Promise.all([
+        fetchConversations(currentUserId).catch(() => []),
+        fetchCallLogs(currentUserId, 300).catch(() => [] as CallLog[])
+      ]);
+      for (const c of convs) {
+        const m = c.lastMessage;
+        const theirName = m.senderId !== currentUserId ? m.senderName : undefined;
+        const text = m.messageType === 'voice' ? 'Voice message' : m.content;
+        upsert(c.otherPartyId, theirName, (m.senderId === currentUserId ? 'You: ' : '') + text, m.createdAt, c.unreadCount);
       }
-    };
-
-    loadCalls();
-  }, [viewTab, currentUserId]);
-
-  // Load doctor's customers (only customers the doctor has talked to)
-  useEffect(() => {
-    if (currentUserRole !== 'doctor') return;
-    const loadDoctorCustomers = async () => {
-      const customersMap = new Map<string, { id: string; name: string; avatar: string; lastMessage?: string; lastTime?: string }>();
-
-      // 1. From local doctor customers
-      try {
-        const raw = localStorage.getItem(`vitanova_doctor_customers_${currentUserId}`);
-        if (raw) {
-          const list = JSON.parse(raw);
-          list.forEach((c: any) => customersMap.set(c.id, c));
-        }
-      } catch (_) {}
-
-      // 2. From recent calls
-      try {
-        const rawCalls = localStorage.getItem('vitanova_recent_calls');
-        if (rawCalls) {
-          const calls: any[] = JSON.parse(rawCalls);
-          calls.forEach((cl) => {
-            if (cl.calleeId === currentUserId || cl.callerId === currentUserId) {
-              const otherId = cl.callerId === currentUserId ? cl.calleeId : cl.callerId;
-              const otherName = cl.callerId === currentUserId ? cl.calleeName : cl.callerName;
-              if (otherId && otherId !== currentUserId) {
-                if (!customersMap.has(otherId)) {
-                  customersMap.set(otherId, {
-                    id: otherId,
-                    name: otherName || 'Patient',
-                    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
-                    lastMessage: `${cl.callType ? cl.callType.toUpperCase() : 'Video'} Call`,
-                    lastTime: cl.startedAt ? formatMessageTime(cl.startedAt) : undefined
-                  });
-                }
-              }
-            }
-          });
-        }
-      } catch (_) {}
-
-      // 2b. From the online call history (every call this doctor has had, on any device)
-      try {
-        const remoteCalls = await fetchCallLogs(currentUserId, 500);
-        remoteCalls.forEach((cl) => {
-          const otherId = cl.callerId === currentUserId ? cl.calleeId : cl.callerId;
-          const otherName = cl.callerId === currentUserId ? cl.calleeName : cl.callerName;
-          if (!otherId || otherId === currentUserId) return;
-          const existing = customersMap.get(otherId);
-          if (!existing) {
-            customersMap.set(otherId, {
-              id: otherId,
-              name: otherName || 'Patient',
-              avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
-              lastMessage: `${cl.callType === 'audio' ? 'Voice' : 'Video'} call`,
-              lastTime: cl.startedAt ? formatMessageTime(cl.startedAt) : undefined
-            });
-          } else if ((!existing.name || existing.name === 'Patient') && otherName) {
-            existing.name = otherName;
-          }
-        });
-      } catch (_) {}
-
-      // 3. From Supabase conversations
-      try {
-        const convs = await fetchConversations(currentUserId);
-        for (const conv of convs) {
-          if (!customersMap.has(conv.otherPartyId)) {
-            customersMap.set(conv.otherPartyId, {
-              id: conv.otherPartyId,
-              name: conv.lastMessage?.senderId === currentUserId ? 'Patient' : (conv.lastMessage?.senderName || 'Patient'),
-              avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
-              lastMessage: conv.lastMessage?.content,
-              lastTime: conv.lastMessage?.createdAt ? formatMessageTime(conv.lastMessage.createdAt) : undefined
-            });
-          }
-        }
-      } catch (_) {}
-
-      setTalkedCustomers(Array.from(customersMap.values()));
-    };
-
-    loadDoctorCustomers();
-  }, [currentUserRole, currentUserId, viewTab]);
-
-  // Build last message and unread count per clinician (for patient sidebar)
-  useEffect(() => {
-    if (currentUserRole === 'doctor') return;
-    const loadConversationPreviews = async () => {
-      const newLastMessages: Record<string, { text: string; time: string }> = {};
-      const newUnread: Record<string, number> = {};
-
-      for (const doc of clinicians) {
-        const convId = getConversationId(currentUserId, doc.id);
-        try {
-          const msgs = await fetchMessages(convId, 1);
-          if (msgs.length > 0) {
-            const last = msgs[msgs.length - 1];
-            newLastMessages[doc.id] = {
-              text: last.content.substring(0, 60) + (last.content.length > 60 ? '...' : ''),
-              time: formatMessageTime(last.createdAt)
-            };
-          }
-        } catch (_) {}
+      for (const cl of calls) {
+        const outgoing = cl.callerId === currentUserId;
+        const otherId = outgoing ? cl.calleeId : cl.callerId;
+        const otherName = outgoing ? cl.calleeName : cl.callerName;
+        const missed = cl.status === 'missed' || cl.status === 'declined';
+        const kind = cl.callType === 'audio' ? 'voice' : 'video';
+        const label = missed ? `Missed ${kind} call` : `${outgoing ? 'Outgoing' : 'Incoming'} ${kind} call`;
+        upsert(otherId, otherName, label, cl.startedAt);
       }
-      setLastMessages(newLastMessages);
-      setUnreadCounts(newUnread);
-    };
 
-    loadConversationPreviews();
-  }, [clinicians, currentUserId, currentUserRole]);
+      const list = Array.from(map.values()).map((it) => {
+        const worker = clinicians.find((c) => c.id === it.id);
+        return worker ? { ...it, name: worker.name, avatar: worker.avatar, worker } : it;
+      });
+      list.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+      if (!cancelled) setChatItems(list);
+    };
+    load();
+    const timer = setInterval(load, 15000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [currentUserId, clinicians, selectedClinician]);
 
   // Handle scroll to detect if user scrolled up
   const handleChatScroll = () => {
@@ -538,487 +496,198 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
   const getDateKey = (dateStr: string) => new Date(dateStr).toDateString();
 
-  return (
-    <div className="space-y-4 pb-20 max-w-full overflow-hidden bg-white min-h-screen text-slate-900">
-      {/* ── Subheader Controls / Main Tab Switcher ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 p-3 sm:p-4 rounded-2xl shadow-lg">
-        <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">Care & Telehealth</h1>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-300 border border-teal-500/20">
-              {currentUserRole === 'doctor' ? 'Doctor Portal' : 'Patient Care'}
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {currentUserRole === 'doctor'
-              ? 'Direct conversations with patients & recent call logs'
-              : 'Doctors on Call, certified nurses, recent calls & private messaging'}
+  const isStaff = currentUserRole === 'doctor';
+  const openChatWith = (item: ChatItem) => {
+    setSelectedClinician(
+      item.worker || {
+        id: item.id,
+        name: item.name,
+        avatar: '',
+        profession: 'Doctor' as any,
+        specialty: '',
+        experienceYears: 0,
+        verified: true,
+        available: true,
+        feeUGX: 0,
+        bio: '',
+        languages: [],
+        rating: 5,
+        reviewCount: 0
+      }
+    );
+    setChatItems((prev) => prev.map((c) => (c.id === item.id ? { ...c, unread: 0 } : c)));
+  };
+
+  const isGeneral = (d: HealthcareWorker) => /general|family|gp\b|physician|primary/i.test(d.specialty || '');
+  const specialties = Array.from(new Set(doctorsOnCall.map((d) => d.specialty).filter(Boolean))).slice(0, 8);
+  const q = searchQuery.trim().toLowerCase();
+  const doctorList = doctorsOnCall.filter((d) => {
+    const matchesQ =
+      !q || d.name.toLowerCase().includes(q) || (d.specialty || '').toLowerCase().includes(q);
+    const matchesF =
+      specialtyFilter === 'all' || (specialtyFilter === 'general' ? isGeneral(d) : d.specialty === specialtyFilter);
+    return matchesQ && matchesF;
+  });
+  const visibleChats = (isStaff ? chatItems : chatItems.filter((c) => !!c.worker)).filter(
+    (c) => !isStaff || !q || c.name.toLowerCase().includes(q)
+  );
+
+  const chatRow = (item: ChatItem) => (
+    <button
+      key={item.id}
+      onClick={() => openChatWith(item)}
+      className="w-full flex items-center gap-3 px-1 py-3 text-left hover:bg-slate-50 rounded-xl transition-colors"
+    >
+      <Avatar name={item.name} src={item.avatar} />
+      <div className="flex-1 min-w-0 border-b border-slate-100 pb-3 -mb-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[15px] font-semibold text-slate-900 truncate">{item.name}</span>
+          <span className={`text-[11px] shrink-0 ${item.unread > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
+            {listTime(item.at)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 mt-0.5">
+          <p className={`text-[13px] truncate ${/^Missed/.test(item.lastText) ? 'text-rose-600' : 'text-slate-500'}`}>
+            {item.lastText}
           </p>
-        </div>
-
-        {/* 3 Main Tabs: Directory | Recent Calls | Messages */}
-        <div className="flex bg-slate-950/80 rounded-xl p-1 border border-slate-800 self-start sm:self-auto">
-          <button
-            onClick={() => {
-              setViewTab('directory');
-              setSelectedClinician(null);
-            }}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-1.5 ${
-              viewTab === 'directory'
-                ? 'bg-teal-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Care Directory</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setViewTab('calls');
-              setSelectedClinician(null);
-            }}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-1.5 ${
-              viewTab === 'calls'
-                ? 'bg-teal-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Phone className="w-3.5 h-3.5" />
-            <span>Recent Calls</span>
-            {callLogs.length > 0 && (
-              <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-teal-300">
-                {callLogs.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setViewTab('chats')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-1.5 ${
-              viewTab === 'chats'
-                ? 'bg-teal-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Messages</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Booking Success Toast */}
-      {bookingSuccessMsg && (
-        <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-semibold animate-in fade-in">
-          <span>{bookingSuccessMsg}</span>
-          <button onClick={() => setBookingSuccessMsg(null)} className="text-emerald-400 hover:text-white font-bold">
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* ── 1. CARE DIRECTORY TAB (Doctors and Nurses as on Home Screen) ── */}
-      {viewTab === 'directory' && (
-        <div className="space-y-6">
-          {/* Section: Doctors on Call */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between px-0.5">
-              <div className="flex items-center space-x-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                <h2 className="text-base font-extrabold text-white tracking-tight">Doctors on Call</h2>
-                <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                  Live Telehealth
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {doctorsOnCall.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm hover:shadow-md hover:border-teal-500/30 transition-all p-3.5 flex flex-col items-center justify-between space-y-3"
-                >
-                  {/* Doctor Image Profile */}
-                  <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-slate-800 border border-slate-700 shadow-inner group">
-                    <img
-                      src={doc.avatar}
-                      alt={doc.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent flex items-end p-2.5">
-                      <div className="flex items-center space-x-1.5 min-w-0 w-full">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white animate-pulse shrink-0" />
-                        <span className="text-xs sm:text-sm font-extrabold text-white truncate drop-shadow">
-                          {doc.name}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action Buttons: Video Call, Audio Call, Message */}
-                  <div className="grid grid-cols-3 gap-2 w-full pt-0.5">
-                    <button
-                      onClick={() => handleStartCall(doc, 'video')}
-                      className="py-2.5 px-2 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-95 text-slate-950 font-bold text-xs flex items-center justify-center space-x-1 shadow-sm shadow-teal-500/20 transition-all"
-                      title={`Start Video Consultation with ${doc.name}`}
-                    >
-                      <Video className="w-3.5 h-3.5 shrink-0" />
-                      <span>Video</span>
-                    </button>
-                    <button
-                      onClick={() => handleStartCall(doc, 'audio')}
-                      className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xs border border-slate-700 flex items-center justify-center space-x-1 transition-all"
-                      title={`Start Audio Call with ${doc.name}`}
-                    >
-                      <Phone className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                      <span>Audio</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setSelectedClinician(doc);
-                        setViewTab('chats');
-                      }}
-                      className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xs border border-slate-700 flex items-center justify-center space-x-1 transition-all"
-                      title={`Direct Message ${doc.name}`}
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                      <span>Message</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Section: Nurses, Midwives & Physiotherapists */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between px-0.5">
-              <div className="flex items-center space-x-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block" />
-                <h2 className="text-base font-extrabold text-white tracking-tight">
-                  Nurses, Midwives & Physiotherapists
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {alliedWorkers.map((worker) => (
-                <div
-                  key={worker.id}
-                  className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm hover:shadow-md hover:border-teal-500/30 transition-all p-3.5 flex flex-col items-center justify-between space-y-3"
-                >
-                  {/* Profile Image — Same large aspect-[4/3] card format as doctors */}
-                  <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-slate-800 border border-slate-700 shadow-inner group">
-                    <img
-                      src={worker.avatar}
-                      alt={worker.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-
-                    {/* Profession Badge */}
-                    <div className="absolute top-2.5 right-2.5 z-10">
-                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-950/85 backdrop-blur-sm text-teal-300 border border-teal-500/30 shadow-md">
-                        {worker.profession}
-                      </span>
-                    </div>
-
-                    {/* Name & Active Status Indicator Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent flex items-end p-2.5">
-                      <div className="flex items-center space-x-1.5 min-w-0 w-full">
-                        <span className="w-2.5 h-2.5 rounded-full bg-teal-400 border border-white animate-pulse shrink-0" />
-                        <span className="text-xs sm:text-sm font-extrabold text-white truncate drop-shadow">
-                          {worker.name}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action: Booking Button */}
-                  <div className="w-full pt-0.5">
-                    <button
-                      onClick={() => setSelectedWorkerForBooking(worker)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-95 text-slate-950 font-bold text-xs flex items-center justify-center space-x-1.5 shadow-sm shadow-teal-500/20 transition-all"
-                      title={`Book Appointment with ${worker.name} (${worker.profession})`}
-                    >
-                      <Calendar className="w-3.5 h-3.5 shrink-0" />
-                      <span>Book Appointment</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── 2. RECENT CALLS TAB (Recorded Calls Log) ── */}
-      {viewTab === 'calls' && (
-        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-4 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <div className="flex items-center space-x-2">
-              <Phone className="w-5 h-5 text-teal-400" />
-              <h2 className="text-base font-bold text-white">Recent Telehealth Call Log</h2>
-            </div>
-            <span className="text-xs text-slate-400">
-              {callLogs.length} Recorded Call{callLogs.length === 1 ? '' : 's'}
+          {item.unread > 0 && (
+            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+              {item.unread}
             </span>
-          </div>
-
-          {callLogs.length > 0 ? (
-            <div className="space-y-2">
-              {callLogs.map((log) => {
-                const isOutgoing = log.callerRole === currentUserRole || log.callerId === currentUserId;
-                const isMissed = log.status === 'missed' || log.status === 'declined';
-                const otherPartyName = isOutgoing ? log.calleeName : log.callerName;
-                const clinicianMatch = clinicians.find(
-                  (c) => c.id === (isOutgoing ? log.calleeId : log.callerId) || c.name === otherPartyName
-                );
-
-                return (
-                  <div
-                    key={log.id}
-                    className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-800/40 border border-slate-800 hover:border-slate-700 transition-all"
-                  >
-                    <div className="flex items-center space-x-3 min-w-0">
-                      <div className="relative shrink-0">
-                        <img
-                          src={clinicianMatch?.avatar || (log.callerRole === 'doctor' ? '/ki_ezra_avatar.jpg' : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80')}
-                          alt={otherPartyName}
-                          className="w-11 h-11 rounded-xl object-cover border border-slate-700 shrink-0"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className={`text-sm font-bold truncate ${isMissed ? 'text-rose-400' : 'text-white'}`}>
-                          {otherPartyName}
-                        </h4>
-                        <div className="flex items-center space-x-2 text-[11px] text-slate-400 mt-0.5">
-                          {isOutgoing ? (
-                            <span className="flex items-center space-x-1 text-emerald-400">
-                              <PhoneOutgoing className="w-3 h-3" />
-                              <span>Outgoing</span>
-                            </span>
-                          ) : (
-                            <span className="flex items-center space-x-1 text-teal-400">
-                              <PhoneIncoming className="w-3 h-3" />
-                              <span>Incoming</span>
-                            </span>
-                          )}
-                          <span>•</span>
-                          <span className="capitalize">{log.callType} Call</span>
-                          <span>•</span>
-                          <span>{new Date(log.startedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-2 shrink-0 ml-3">
-                      {clinicianMatch && (
-                        <>
-                          <button
-                            onClick={() => handleStartCall(clinicianMatch, 'video')}
-                            className="p-2 rounded-xl bg-teal-500/15 hover:bg-teal-500 text-teal-300 hover:text-slate-950 transition-colors"
-                            title={`Redial Video with ${clinicianMatch.name}`}
-                          >
-                            <Video className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleStartCall(clinicianMatch, 'audio')}
-                            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                            title={`Redial Audio with ${clinicianMatch.name}`}
-                          >
-                            <Phone className="w-4 h-4 text-teal-400" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
-              <Phone className="w-12 h-12 mb-3 opacity-30 text-teal-400" />
-              <p className="text-sm font-bold text-white">No Recent Calls Recorded</p>
-              <p className="text-xs mt-1 text-slate-400">Calls initiated via Video or Audio will be recorded here.</p>
-            </div>
           )}
         </div>
-      )}
+      </div>
+    </button>
+  );
 
-      {/* ── 3. CHATS TAB ── */}
-      {viewTab === 'chats' && (
-        <div className="fixed inset-0 z-[200] bg-slate-950 flex overflow-hidden">
-          {/* Sidebar */}
-          <div
-            className={`${
-              selectedClinician ? 'hidden md:flex' : 'flex'
-            } w-full md:w-80 lg:w-96 flex-col border-r border-slate-800/60 shrink-0 bg-slate-900`}
-          >
-            {/* Sidebar Header with back/exit button */}
-            <div className="px-4 pt-4 pb-3 border-b border-slate-800 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-extrabold text-white">
-                  {currentUserRole === 'doctor' ? 'Customer Conversations' : 'Practitioner Messages'}
-                </h2>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  {currentUserRole === 'doctor'
-                    ? 'Patients who have consulted or talked with you'
-                    : 'Encrypted direct messaging with clinicians'}
-                </p>
-              </div>
+  return (
+    <div className="space-y-5 pb-20 max-w-3xl bg-white min-h-screen text-slate-900">
+      {/* Search */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={isStaff ? 'Search chats' : 'Search doctor or specialty'}
+          className="w-full bg-slate-100 rounded-full pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+        />
+      </div>
+
+      {!isStaff && (
+        <>
+          {/* Specialty filter */}
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'general', label: 'General Doctor' },
+              ...specialties.map((sp) => ({ id: sp, label: sp }))
+            ].map((f) => (
               <button
-                onClick={() => {
-                  setSelectedClinician(null);
-                  setViewTab('directory');
-                }}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
-                title="Exit Fullscreen Chat"
+                key={f.id}
+                onClick={() => setSpecialtyFilter(f.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${
+                  specialtyFilter === f.id
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'
+                }`}
               >
-                <X className="w-4 h-4" />
+                {f.label}
               </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto">
-              {currentUserRole === 'doctor' ? (
-                /* Doctor view: ONLY customers talked to */
-                talkedCustomers.length > 0 ? (
-                  talkedCustomers.map((cust) => {
-                    const isSelected = selectedClinician?.id === cust.id;
-                    return (
-                      <button
-                        key={cust.id}
-                        onClick={() =>
-                          setSelectedClinician({
-                            id: cust.id,
-                            name: cust.name,
-                            avatar: cust.avatar,
-                            profession: 'Doctor' as any,
-                            specialty: 'Patient Consultation',
-                            experienceYears: 0,
-                            verified: true,
-                            available: true,
-                            feeUGX: 0,
-                            bio: 'Consultation Patient',
-                            languages: ['English'],
-                            rating: 5.0,
-                            reviewCount: 0
-                          })
-                        }
-                        className={`w-full flex items-center space-x-3 px-4 py-3.5 transition-all border-b border-slate-800/50 text-left ${
-                          isSelected ? 'bg-teal-500/15 border-l-2 border-l-teal-500' : 'hover:bg-slate-800/50'
-                        }`}
-                      >
-                        <img
-                          src={cust.avatar}
-                          alt={cust.name}
-                          className="w-11 h-11 rounded-full object-cover border border-slate-700 shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-bold text-white truncate">{cust.name}</span>
-                            {cust.lastTime && <span className="text-[10px] text-slate-500">{cust.lastTime}</span>}
-                          </div>
-                          <p className="text-xs text-slate-400 truncate mt-0.5">{cust.lastMessage || 'Patient in consult'}</p>
-                        </div>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-16 px-4 text-center text-slate-500">
-                    <Users className="w-10 h-10 mb-2 opacity-30 text-teal-400" />
-                    <p className="text-xs font-bold text-slate-300">No Customers Talked To Yet</p>
-                    <p className="text-[11px] text-slate-500 mt-1 max-w-[220px]">
-                      Patients who reach out to you via call or message will appear here.
-                    </p>
-                  </div>
-                )
-              ) : (
-                /* Patient view: Clinicians to message */
-                filteredClinicians.map((doc) => {
-                  const lastMsg = lastMessages[doc.id];
-                  const unread = unreadCounts[doc.id] || 0;
-                  const isSelected = selectedClinician?.id === doc.id;
-
-                  return (
-                    <button
-                      key={doc.id}
-                      onClick={() => setSelectedClinician(doc)}
-                      className={`w-full flex items-center space-x-3 px-4 py-3.5 transition-all border-b border-slate-800/50 text-left ${
-                        isSelected ? 'bg-teal-500/15 border-l-2 border-l-teal-500' : 'hover:bg-slate-800/50'
-                      }`}
-                    >
-                      <div className="relative shrink-0">
-                        <img
-                          src={doc.avatar}
-                          alt={doc.name}
-                          className="w-11 h-11 rounded-full object-cover border border-slate-700"
-                        />
-                        {doc.available && (
-                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-900" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-white truncate">{doc.name}</span>
-                          {lastMsg && <span className="text-[10px] text-slate-500">{lastMsg.time}</span>}
-                        </div>
-                        <p className="text-xs text-slate-400 truncate mt-0.5">{lastMsg ? lastMsg.text : doc.specialty}</p>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
+            ))}
           </div>
 
-          {/* Chat Panel */}
-          <div className={`${selectedClinician ? 'flex' : 'hidden md:flex'} flex-1 flex-col relative bg-slate-950`}>
-            {selectedClinician ? (
+          {/* Doctors */}
+          <div>
+            <h2 className="text-base font-bold text-slate-900 mb-2">Doctors</h2>
+            {doctorList.length === 0 ? (
+              <p className="text-sm text-slate-500 py-6 text-center">No doctor found.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {doctorList.map((doc) => (
+                  <div key={doc.id} className="flex items-center gap-3 py-3">
+                    <Avatar name={doc.name} src={doc.avatar} size="w-14 h-14" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[15px] font-semibold text-slate-900 truncate">{doc.name}</p>
+                      <p className="text-xs text-slate-500 truncate">{doc.specialty}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => setSelectedClinician(doc)}
+                        className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-teal-700 flex items-center justify-center"
+                        title={`Message ${doc.name}`}
+                      >
+                        <MessageSquare className="w-[18px] h-[18px]" />
+                      </button>
+                      <button
+                        onClick={() => handleStartCall(doc, 'audio')}
+                        className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-teal-700 flex items-center justify-center"
+                        title={`Voice call ${doc.name}`}
+                      >
+                        <Phone className="w-[18px] h-[18px]" />
+                      </button>
+                      <button
+                        onClick={() => handleStartCall(doc, 'video')}
+                        className="w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-700 text-white flex items-center justify-center"
+                        title={`Video call ${doc.name}`}
+                      >
+                        <Video className="w-[18px] h-[18px]" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Chats */}
+      <div>
+        <h2 className="text-base font-bold text-slate-900 mb-1">Chats</h2>
+        {visibleChats.length === 0 ? (
+          <p className="text-sm text-slate-500 py-6 text-center">No chats yet.</p>
+        ) : (
+          <div>{visibleChats.map(chatRow)}</div>
+        )}
+      </div>
+
+      {/* Open chat (full screen, WhatsApp style) */}
+      {selectedClinician && (
+        <div className="fixed inset-0 z-[200] bg-white flex flex-col">
               <div className="flex-1 flex flex-col h-full">
                 {/* Chat Header */}
-                <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
+                <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200">
                   <div className="flex items-center space-x-3 min-w-0">
                     <button
                       onClick={() => setSelectedClinician(null)}
-                      className="md:hidden p-1.5 rounded-lg hover:bg-slate-800 text-slate-400"
+                      className="p-1.5 -ml-1 rounded-lg hover:bg-slate-100 text-slate-600"
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
-                    <img
-                      src={selectedClinician.avatar}
-                      alt={selectedClinician.name}
-                      className="w-10 h-10 rounded-full object-cover border border-teal-500/50"
-                    />
+                    <Avatar name={selectedClinician.name} src={selectedClinician.avatar || undefined} size="w-10 h-10" />
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white truncate">{selectedClinician.name}</h3>
-                      <p className="text-[11px] text-teal-400 font-semibold truncate">{selectedClinician.specialty}</p>
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{selectedClinician.name}</h3>
+                      {selectedClinician.specialty && (
+                        <p className="text-[11px] text-teal-600 font-semibold truncate">{selectedClinician.specialty}</p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-1.5">
+                  <div className={`flex items-center space-x-1.5 ${clinicians.some((c) => c.id === selectedClinician.id) ? '' : 'hidden'}`}>
                     <button
                       onClick={() => handleStartCall(selectedClinician, 'video')}
-                      className="p-2 rounded-xl bg-teal-500/10 hover:bg-teal-500 text-teal-300 hover:text-slate-950 transition-colors"
+                      className="p-2 rounded-xl bg-teal-500/10 hover:bg-teal-500 text-teal-700 hover:text-slate-950 transition-colors"
                       title="Video Call"
                     >
                       <Video className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleStartCall(selectedClinician, 'audio')}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                      className="p-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
                       title="Audio Call"
                     >
-                      <Phone className="w-4 h-4 text-teal-400" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setSelectedClinician(null);
-                        setViewTab('directory');
-                      }}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors ml-1"
-                      title="Exit Chat"
-                    >
-                      <X className="w-4 h-4" />
+                      <Phone className="w-4 h-4 text-teal-600" />
                     </button>
                   </div>
                 </div>
@@ -1029,26 +698,16 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                   onScroll={handleChatScroll}
                   className="flex-1 overflow-y-auto p-4 space-y-3"
                 >
-                  <div className="p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-center mb-2">
-                    <p className="text-[11px] font-semibold text-teal-300 flex items-center justify-center space-x-1">
-                      <Lock className="w-3 h-3 text-teal-400 shrink-0" />
-                      <span>End-to-End Encrypted • Private Clinical Session</span>
-                    </p>
-                  </div>
                   {messages.length > 0 ? (
                     messages.map((msg) => {
                       const isMe = msg.senderId === currentUserId;
                       return (
                         <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} mb-2`}>
-                          {/* Sender Name label */}
-                          <span className={`text-[10px] font-bold px-1 mb-0.5 ${isMe ? 'text-teal-400' : 'text-slate-400'}`}>
-                            {isMe ? 'You' : (msg.senderName || (msg.senderRole === 'doctor' ? 'Doctor' : 'Patient'))}
-                          </span>
                           <div
                             className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-xs ${
                               isMe
                                 ? 'bg-teal-600 text-white rounded-br-none shadow-sm'
-                                : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-bl-none shadow-sm'
+                                : 'bg-white border border-slate-200 text-slate-800 rounded-bl-none shadow-sm'
                             }`}
                           >
                             {msg.messageType === 'voice' && msg.mediaUrl ? (
@@ -1075,23 +734,22 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                     })
                   ) : (
                     <div className="flex flex-col items-center justify-center py-20 text-slate-500 text-center">
-                      <MessageSquare className="w-10 h-10 mb-2 opacity-30 text-teal-400" />
-                      <p className="text-xs font-semibold text-slate-400">Encrypted Consultation Channel</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Send a message or voice note to start direct communication.</p>
+                      <MessageSquare className="w-10 h-10 mb-2 opacity-30 text-teal-600" />
+                      <p className="text-xs text-slate-500">No messages yet</p>
                     </div>
                   )}
                   <div ref={messagesEndRef} />
                 </div>
 
                 {/* Input form with Voice Note Support */}
-                <div className="p-3 bg-slate-900 border-t border-slate-800">
+                <div className="p-3 bg-white border-t border-slate-200">
                   {isRecording ? (
                     /* Active Recording Bar */
                     <div className="flex items-center justify-between bg-rose-500/10 border border-rose-500/30 rounded-2xl p-2.5 animate-pulse">
-                      <div className="flex items-center space-x-2.5 text-rose-400 font-bold text-xs pl-2">
+                      <div className="flex items-center space-x-2.5 text-rose-600 font-bold text-xs pl-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
                         <span>Recording Voice Note...</span>
-                        <span className="font-mono text-white text-xs">
+                        <span className="font-mono text-slate-900 text-xs">
                           0:{recordingSeconds < 10 ? '0' : ''}{recordingSeconds}
                         </span>
                       </div>
@@ -1099,10 +757,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         <button
                           type="button"
                           onClick={handleCancelVoiceNote}
-                          className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                          className="p-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
                           title="Cancel Recording"
                         >
-                          <Trash2 className="w-4 h-4 text-rose-400" />
+                          <Trash2 className="w-4 h-4 text-rose-600" />
                         </button>
                         <button
                           type="button"
@@ -1117,11 +775,11 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                     </div>
                   ) : audioPreviewUrl ? (
                     /* Recorded Audio Preview Bar */
-                    <div className="flex items-center space-x-2 bg-slate-800/80 border border-slate-700 rounded-2xl p-2">
+                    <div className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-2xl p-2">
                       <button
                         type="button"
                         onClick={handleCancelVoiceNote}
-                        className="p-2 rounded-xl hover:bg-slate-750 text-slate-400 hover:text-rose-400 transition-colors"
+                        className="p-2 rounded-xl hover:bg-slate-750 text-slate-500 hover:text-rose-700 transition-colors"
                         title="Discard Voice Note"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1146,13 +804,13 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         type="text"
                         value={chatDraft}
                         onChange={(e) => setChatDraft(e.target.value)}
-                        placeholder="Type encrypted message..."
-                        className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-500"
+                        placeholder="Message"
+                        className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-teal-500"
                       />
                       <button
                         type="button"
                         onClick={handleStartRecording}
-                        className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-400 hover:text-teal-300 border border-slate-700 transition-all"
+                        className="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-200 text-teal-600 hover:text-teal-700 border border-slate-200 transition-all"
                         title="Record Voice Note"
                       >
                         <Mic className="w-4 h-4" />
@@ -1169,47 +827,30 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                   )}
                 </div>
               </div>
-            ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-500 relative">
-                <button
-                  onClick={() => { setSelectedClinician(null); setViewTab('directory'); }}
-                  className="absolute top-4 right-4 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
-                  title="Exit Fullscreen Chat"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-                <MessageSquare className="w-12 h-12 mb-3 text-teal-400 opacity-40" />
-                <h3 className="text-base font-bold text-white">VitaNova Telehealth Chat</h3>
-                <p className="text-xs text-slate-400 max-w-xs mt-1">
-                  Select a practitioner or customer conversation to begin messaging.
-                </p>
-              </div>
-            )}
-          </div>
         </div>
       )}
 
       {/* ── Booking Modal for Nurses, Midwives & Physiotherapists ── */}
       {selectedWorkerForBooking && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl text-white">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center space-x-3">
                 <img
                   src={selectedWorkerForBooking.avatar}
                   alt={selectedWorkerForBooking.name}
-                  className="w-12 h-12 rounded-2xl object-cover border border-slate-700"
+                  className="w-12 h-12 rounded-2xl object-cover border border-slate-200"
                 />
                 <div>
-                  <h3 className="text-sm font-extrabold text-white">{selectedWorkerForBooking.name}</h3>
-                  <span className="inline-block text-[11px] font-bold text-teal-300 bg-teal-500/20 px-2 py-0.5 rounded-full border border-teal-500/30">
+                  <h3 className="text-sm font-extrabold text-slate-900">{selectedWorkerForBooking.name}</h3>
+                  <span className="inline-block text-[11px] font-bold text-teal-700 bg-teal-500/20 px-2 py-0.5 rounded-full border border-teal-500/30">
                     {selectedWorkerForBooking.profession}
                   </span>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedWorkerForBooking(null)}
-                className="text-slate-400 hover:text-white p-1"
+                className="text-slate-500 hover:text-slate-900 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1217,53 +858,53 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
             <form onSubmit={handleConfirmBooking} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-slate-300 mb-1 flex items-center space-x-1">
-                  <Calendar className="w-3.5 h-3.5 text-teal-400" />
+                <label className="block font-bold text-slate-600 mb-1 flex items-center space-x-1">
+                  <Calendar className="w-3.5 h-3.5 text-teal-600" />
                   <span>Preferred Date</span>
                 </label>
                 <input
                   type="date"
                   value={bookingDate}
                   onChange={(e) => setBookingDate(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-teal-500 font-medium"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-300 mb-1 flex items-center space-x-1">
-                  <MapPin className="w-3.5 h-3.5 text-teal-400" />
+                <label className="block font-bold text-slate-600 mb-1 flex items-center space-x-1">
+                  <MapPin className="w-3.5 h-3.5 text-teal-600" />
                   <span>Home Visit Address (Kampala / Wakiso)</span>
                 </label>
                 <input
                   type="text"
                   value={bookingAddress}
                   onChange={(e) => setBookingAddress(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-teal-500 font-medium"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
                   placeholder="Plot 14, Ntinda-Nakawa Road"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-300 mb-1 flex items-center space-x-1">
-                  <Clock className="w-3.5 h-3.5 text-teal-400" />
+                <label className="block font-bold text-slate-600 mb-1 flex items-center space-x-1">
+                  <Clock className="w-3.5 h-3.5 text-teal-600" />
                   <span>Care Notes / Reason for Visit</span>
                 </label>
                 <textarea
                   rows={3}
                   value={bookingNotes}
                   onChange={(e) => setBookingNotes(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-teal-500 font-medium resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-teal-500 font-medium resize-none"
                   placeholder="Describe needed care: e.g. Postpartum counseling, wound dressing, or mobility rehab."
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end space-x-2 border-t border-slate-800">
+              <div className="pt-2 flex items-center justify-end space-x-2 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setSelectedWorkerForBooking(null)}
-                  className="px-4 py-2 rounded-xl font-bold text-slate-400 hover:text-white"
+                  className="px-4 py-2 rounded-xl font-bold text-slate-500 hover:text-slate-900"
                 >
                   Cancel
                 </button>

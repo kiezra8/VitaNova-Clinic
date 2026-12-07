@@ -12,7 +12,9 @@ import {
   LogOut,
   Stethoscope,
   UserPlus,
-  Trash2
+  Trash2,
+  MessageCircle,
+  Shield
 } from 'lucide-react';
 
 export type NavTab =
@@ -49,9 +51,12 @@ interface NavigationProps {
   onPatientDeleteAccount?: () => void | Promise<void>;
 }
 
-const mainTabs: { id: NavTab; label: string; icon: any }[] = [
+// Signed-in doctors, health workers and the admin get "Chat" instead of "Call Doctor"
+const buildMainTabs = (isStaff: boolean): { id: NavTab; label: string; icon: any }[] => [
   { id: 'home', label: 'Home', icon: Home },
-  { id: 'consultation', label: 'Call Doctor', icon: UserCheck },
+  isStaff
+    ? { id: 'consultation', label: 'Chat', icon: MessageCircle }
+    : { id: 'consultation', label: 'Call Doctor', icon: UserCheck },
   { id: 'family', label: 'Nearby Clinics', icon: Building2 },
   { id: 'watch', label: 'Care Watch', icon: Watch }
 ];
@@ -88,6 +93,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     setConfirmDelete(false);
   };
 
+  const mainTabs = buildMainTabs(isDoctorLoggedIn || isAdmin);
   const mainIds = mainTabs.map((t) => t.id);
   const isMoreActive = !mainIds.includes(activeTab);
 
@@ -123,9 +129,6 @@ export const Navigation: React.FC<NavigationProps> = ({
             >
               <Menu className="w-4 h-4" />
               <span>More</span>
-              {pendingSyncCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              )}
             </button>
           </div>
         </div>
@@ -158,9 +161,6 @@ export const Navigation: React.FC<NavigationProps> = ({
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px] font-medium">More</span>
-            {pendingSyncCount > 0 && (
-              <span className="absolute top-1 right-3 w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            )}
           </button>
         </div>
       </div>
@@ -275,11 +275,30 @@ export const Navigation: React.FC<NavigationProps> = ({
                   </div>
                   <div className="min-w-0">
                     <span className="text-sm font-bold text-slate-900">Medical Records</span>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">Clinical notes & prescriptions</p>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
               </button>
+
+              {/* Admin dashboard (admin only) */}
+              {isAdmin && (
+                <button
+                  onClick={() => handleTabClick('admin')}
+                  className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
+                    activeTab === 'admin'
+                      ? 'bg-teal-50 border-teal-300'
+                      : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600">
+                      <Shield className="w-5 h-5" />
+                    </div>
+                    <span className="text-sm font-bold text-slate-900">Admin Dashboard</span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
+                </button>
+              )}
 
               {/* Delete account (signed-in patients) */}
               {isPatientLoggedIn && !isDoctorLoggedIn && onPatientDeleteAccount && (
@@ -318,17 +337,11 @@ export const Navigation: React.FC<NavigationProps> = ({
                     </div>
                     <div className="min-w-0">
                       <span className="text-sm font-bold text-red-600">Delete Account</span>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">Permanently remove your account</p>
                     </div>
                   </button>
                 )
               )}
 
-              {pendingSyncCount > 0 && (
-                <p className="text-[11px] text-amber-700 text-center pt-2">
-                  {pendingSyncCount} change{pendingSyncCount === 1 ? '' : 's'} waiting to sync
-                </p>
-              )}
             </div>
           </div>
         </div>

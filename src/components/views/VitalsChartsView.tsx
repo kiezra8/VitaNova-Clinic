@@ -231,11 +231,11 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
         <div>
           <div className="flex items-center space-x-2">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Vitals & Health Overview</h1>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-300 border border-teal-500/20">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-700 border border-teal-500/20">
               Offline IndexedDB
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Complete overview of your physiological numbers, blood pressure trends, and clinical history.
           </p>
         </div>
@@ -253,20 +253,20 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
       {(() => {
         const latestVital = vitals[0];
         return (
-          <div className="bg-slate-900 rounded-3xl border border-slate-800 p-5 sm:p-6 space-y-4 shadow-md">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4 shadow-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400 border border-emerald-500/20">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 border border-emerald-500/20">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold text-white">Current Health Overview</h2>
-                  <p className="text-[11px] text-slate-400">
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900">Current Health Overview</h2>
+                  <p className="text-[11px] text-slate-500">
                     {latestVital ? `Last recorded ${new Date(latestVital.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : 'All metrics within expected targets'}
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 self-start sm:self-auto">
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 self-start sm:self-auto">
                 ✓ Condition Steady & Controlled
               </span>
             </div>
@@ -278,18 +278,18 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                 className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
                   selectedMetric === 'bp'
                     ? 'bg-teal-500/10 border-teal-500/50 shadow-sm'
-                    : 'bg-slate-800/40 border-slate-800 hover:border-slate-700'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400 font-medium">Blood Pressure</span>
-                  <span className="text-[10px] text-teal-400 font-bold">BP</span>
+                  <span className="text-[11px] text-slate-500 font-medium">Blood Pressure</span>
+                  <span className="text-[10px] text-teal-600 font-bold">BP</span>
                 </div>
-                <p className="text-xl sm:text-2xl font-extrabold text-white mt-1">
+                <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
                   {latestVital?.systolicBP ? `${latestVital.systolicBP}/${latestVital.diastolicBP}` : '128/82'}
-                  <span className="text-[11px] font-normal text-slate-400 ml-1">mmHg</span>
+                  <span className="text-[11px] font-normal text-slate-500 ml-1">mmHg</span>
                 </p>
-                <span className="text-[10px] font-bold text-emerald-400">✓ Healthy Target</span>
+                <span className="text-[10px] font-bold text-emerald-600">✓ Healthy Target</span>
               </div>
 
               {/* Blood Sugar */}
@@ -298,18 +298,18 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                 className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
                   selectedMetric === 'glucose'
                     ? 'bg-teal-500/10 border-teal-500/50 shadow-sm'
-                    : 'bg-slate-800/40 border-slate-800 hover:border-slate-700'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400 font-medium">Blood Sugar</span>
-                  <span className="text-[10px] text-teal-400 font-bold">Glucose</span>
+                  <span className="text-[11px] text-slate-500 font-medium">Blood Sugar</span>
+                  <span className="text-[10px] text-teal-600 font-bold">Glucose</span>
                 </div>
-                <p className="text-xl sm:text-2xl font-extrabold text-white mt-1">
+                <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
                   {latestVital?.bloodGlucose ? `${latestVital.bloodGlucose}` : '5.2'}
-                  <span className="text-[11px] font-normal text-slate-400 ml-1">mmol/L</span>
+                  <span className="text-[11px] font-normal text-slate-500 ml-1">mmol/L</span>
                 </p>
-                <span className="text-[10px] font-bold text-emerald-400">✓ Normal Fasting</span>
+                <span className="text-[10px] font-bold text-emerald-600">✓ Normal Fasting</span>
               </div>
 
               {/* Heart Rate */}
@@ -318,32 +318,32 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                 className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
                   selectedMetric === 'hr'
                     ? 'bg-teal-500/10 border-teal-500/50 shadow-sm'
-                    : 'bg-slate-800/40 border-slate-800 hover:border-slate-700'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400 font-medium">Heart Rate</span>
-                  <span className="text-[10px] text-teal-400 font-bold">BPM</span>
+                  <span className="text-[11px] text-slate-500 font-medium">Heart Rate</span>
+                  <span className="text-[10px] text-teal-600 font-bold">BPM</span>
                 </div>
-                <p className="text-xl sm:text-2xl font-extrabold text-white mt-1">
+                <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
                   {latestVital?.heartRate ? latestVital.heartRate : '70'}
-                  <span className="text-[11px] font-normal text-slate-400 ml-1">bpm</span>
+                  <span className="text-[11px] font-normal text-slate-500 ml-1">bpm</span>
                 </p>
-                <span className="text-[10px] font-bold text-teal-400">✓ Steady Pulse</span>
+                <span className="text-[10px] font-bold text-teal-600">✓ Steady Pulse</span>
               </div>
 
               {/* Blood Oxygen */}
               <div
-                className="p-3.5 rounded-2xl bg-slate-800/40 border border-slate-800"
+                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400 font-medium">Oxygen Level</span>
-                  <span className="text-[10px] text-teal-400 font-bold">SpO2</span>
+                  <span className="text-[11px] text-slate-500 font-medium">Oxygen Level</span>
+                  <span className="text-[10px] text-teal-600 font-bold">SpO2</span>
                 </div>
-                <p className="text-xl sm:text-2xl font-extrabold text-white mt-1">
+                <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
                   {latestVital?.spO2 ? latestVital.spO2 : '99'}%
                 </p>
-                <span className="text-[10px] font-bold text-emerald-400">✓ Optimal</span>
+                <span className="text-[10px] font-bold text-emerald-600">✓ Optimal</span>
               </div>
             </div>
           </div>
@@ -351,14 +351,14 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
       })()}
 
       {/* Metric Selector & Chart Card */}
-      <div className="bg-slate-900 rounded-3xl border border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4">
         {/* Metric Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div className="flex space-x-1">
             <button
               onClick={() => setSelectedMetric('bp')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                selectedMetric === 'bp' ? 'bg-teal-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                selectedMetric === 'bp' ? 'bg-teal-500 text-slate-950' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Blood Pressure
@@ -366,7 +366,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
             <button
               onClick={() => setSelectedMetric('glucose')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                selectedMetric === 'glucose' ? 'bg-teal-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                selectedMetric === 'glucose' ? 'bg-teal-500 text-slate-950' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Blood Glucose
@@ -374,7 +374,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
             <button
               onClick={() => setSelectedMetric('hr')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                selectedMetric === 'hr' ? 'bg-teal-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                selectedMetric === 'hr' ? 'bg-teal-500 text-slate-950' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Heart Rate
@@ -382,13 +382,13 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
           </div>
 
           {/* Time Range Filters: Today, 7d, 30d, 6m, 1y */}
-          <div className="flex bg-slate-800 p-0.5 rounded-lg text-[11px] font-medium text-slate-400">
+          <div className="flex bg-slate-50 p-0.5 rounded-lg text-[11px] font-medium text-slate-500">
             {(['today', '7d', '30d', '6m', '1y'] as TimeRange[]).map((r) => (
               <button
                 key={r}
                 onClick={() => setSelectedRange(r)}
                 className={`px-2 py-1 rounded-md transition-colors ${
-                  selectedRange === r ? 'bg-slate-700 text-white font-bold' : 'hover:text-slate-200'
+                  selectedRange === r ? 'bg-slate-100 text-slate-900 font-bold' : 'hover:text-slate-900'
                 }`}
               >
                 {r === 'today' ? 'Today' : r.toUpperCase()}
@@ -401,7 +401,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
         {renderChart()}
 
         {/* Legend */}
-        <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-800">
+        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-200">
           <div className="flex items-center space-x-4">
             <span className="flex items-center space-x-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block"></span>
@@ -413,7 +413,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                   <span className="w-2.5 h-2.5 rounded-full bg-teal-300 inline-block"></span>
                   <span>Diastolic (dashed)</span>
                 </span>
-                <span className="flex items-center space-x-1.5 text-emerald-400">
+                <span className="flex items-center space-x-1.5 text-emerald-600">
                   <span className="w-2.5 h-0.5 bg-emerald-400 inline-block"></span>
                   <span>Target (&lt;130 mmHg)</span>
                 </span>
@@ -430,45 +430,45 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
       </div>
 
       {/* Clinical Safety Disclaimer (Mandatory) */}
-      <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800/80 flex items-start space-x-3 text-xs text-slate-400">
-        <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200 flex items-start space-x-3 text-xs text-slate-500">
+        <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong className="text-slate-200">Clinical Safety Notice:</strong> Automated trends and vital statistics are provided solely for personal tracking and clinical reference. They do not constitute an automated medical diagnosis. For clinical symptoms or persistent abnormal readings, contact your physician.
+          <strong className="text-slate-800">Clinical Safety Notice:</strong> Automated trends and vital statistics are provided solely for personal tracking and clinical reference. They do not constitute an automated medical diagnosis. For clinical symptoms or persistent abnormal readings, contact your physician.
         </p>
       </div>
 
       {/* Vitals History Log Table */}
       <div className="space-y-3">
-        <h2 className="text-sm font-bold text-white tracking-tight">Recorded Vitals History</h2>
+        <h2 className="text-sm font-bold text-slate-900 tracking-tight">Recorded Vitals History</h2>
         <div className="space-y-2">
           {vitals.map((vital) => (
             <div
               key={vital.id}
-              className="p-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="space-y-1">
                 <div className="flex items-center space-x-3">
-                  <span className="text-sm font-bold text-white">
+                  <span className="text-sm font-bold text-slate-900">
                     BP: {vital.systolicBP && vital.diastolicBP ? `${vital.systolicBP}/${vital.diastolicBP} mmHg` : '—'}
                   </span>
                   {vital.bloodGlucose && (
-                    <span className="text-xs text-slate-300">
-                      Glucose: <strong className="text-teal-400">{vital.bloodGlucose} mmol/L</strong> ({vital.glucoseType})
+                    <span className="text-xs text-slate-600">
+                      Glucose: <strong className="text-teal-600">{vital.bloodGlucose} mmol/L</strong> ({vital.glucoseType})
                     </span>
                   )}
                   {vital.heartRate && (
-                    <span className="text-xs text-slate-300">
-                      HR: <strong className="text-rose-400">{vital.heartRate} bpm</strong>
+                    <span className="text-xs text-slate-600">
+                      HR: <strong className="text-rose-600">{vital.heartRate} bpm</strong>
                     </span>
                   )}
                   {vital.spO2 && (
-                    <span className="text-xs text-slate-300">
-                      SpO2: <strong className="text-blue-400">{vital.spO2}%</strong>
+                    <span className="text-xs text-slate-600">
+                      SpO2: <strong className="text-blue-600">{vital.spO2}%</strong>
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center space-x-2 text-[11px] text-slate-400">
+                <div className="flex items-center space-x-2 text-[11px] text-slate-500">
                   <Clock className="w-3 h-3 text-slate-500" />
                   <span>{new Date(vital.timestamp).toLocaleString()}</span>
                   <span>•</span>
@@ -476,7 +476,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                 </div>
 
                 {vital.notes && (
-                  <p className="text-xs text-slate-300 italic pt-1">
+                  <p className="text-xs text-slate-600 italic pt-1">
                     "{vital.notes}"
                   </p>
                 )}
@@ -487,20 +487,20 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                 <span
                   className={`inline-flex items-center space-x-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
                     vital.syncStatus === 'synced'
-                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
+                      ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20'
                       : vital.syncStatus === 'pending'
-                      ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                      : 'bg-blue-500/10 text-blue-300 border-blue-500/30'
+                      ? 'bg-amber-500/10 text-amber-700 border-amber-500/30'
+                      : 'bg-blue-500/10 text-blue-700 border-blue-500/30'
                   }`}
                 >
                   {vital.syncStatus === 'synced' ? (
                     <>
-                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                       <span>Synced</span>
                     </>
                   ) : vital.syncStatus === 'pending' ? (
                     <>
-                      <RefreshCw className="w-3 h-3 text-amber-400" />
+                      <RefreshCw className="w-3 h-3 text-amber-600" />
                       <span>Pending sync</span>
                     </>
                   ) : (
@@ -516,15 +516,15 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
       {/* Record New Vitals Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center space-x-2">
-                <Activity className="w-5 h-5 text-teal-400" />
-                <h3 className="text-base font-bold text-white">Record Vitals Offline</h3>
+                <Activity className="w-5 h-5 text-teal-600" />
+                <h3 className="text-base font-bold text-slate-900">Record Vitals Offline</h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-white p-1"
+                className="text-slate-500 hover:text-slate-900 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -533,7 +533,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Blood Pressure */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Blood Pressure (mmHg)
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -543,9 +543,9 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                       placeholder="Systolic (e.g. 130)"
                       value={systolic}
                       onChange={(e) => setSystolic(e.target.value)}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
-                    <span className="text-[10px] text-slate-400">Systolic</span>
+                    <span className="text-[10px] text-slate-500">Systolic</span>
                   </div>
                   <div>
                     <input
@@ -553,9 +553,9 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                       placeholder="Diastolic (e.g. 84)"
                       value={diastolic}
                       onChange={(e) => setDiastolic(e.target.value)}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
-                    <span className="text-[10px] text-slate-400">Diastolic</span>
+                    <span className="text-[10px] text-slate-500">Diastolic</span>
                   </div>
                 </div>
               </div>
@@ -563,7 +563,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
               {/* Blood Glucose & Type */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Blood Glucose (mmol/L)
                   </label>
                   <input
@@ -572,17 +572,17 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                     placeholder="e.g. 5.2"
                     value={glucose}
                     onChange={(e) => setGlucose(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Timing
                   </label>
                   <select
                     value={glucoseType}
                     onChange={(e) => setGlucoseType(e.target.value as any)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   >
                     <option value="fasting">Fasting</option>
                     <option value="random">Random</option>
@@ -594,7 +594,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
               {/* Heart Rate & SpO2 */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Heart Rate (bpm)
                   </label>
                   <input
@@ -602,11 +602,11 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                     placeholder="e.g. 72"
                     value={heartRate}
                     onChange={(e) => setHeartRate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     SpO2 (%)
                   </label>
                   <input
@@ -614,7 +614,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                     placeholder="e.g. 99"
                     value={spO2}
                     onChange={(e) => setSpO2(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -622,7 +622,7 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
               {/* Temperature & Weight */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Temperature (°C)
                   </label>
                   <input
@@ -631,11 +631,11 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                     placeholder="e.g. 36.6"
                     value={temperature}
                     onChange={(e) => setTemperature(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Weight (kg)
                   </label>
                   <input
@@ -644,14 +644,14 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                     placeholder="e.g. 67.5"
                     value={weight}
                     onChange={(e) => setWeight(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
               </div>
 
               {/* Clinical Notes */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Notes / Symptoms
                 </label>
                 <textarea
@@ -659,15 +659,15 @@ export const VitalsChartsView: React.FC<VitalsChartsViewProps> = ({
                   placeholder="e.g. Taken after 5 mins rest. No headache."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end space-x-3 border-t border-slate-800">
+              <div className="pt-2 flex items-center justify-end space-x-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
                 >
                   Cancel
                 </button>

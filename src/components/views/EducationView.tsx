@@ -321,7 +321,7 @@ export const EducationView: React.FC<EducationViewProps> = ({
           <div className="flex items-center space-x-2">
             {/* Search Input */}
             <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
@@ -332,7 +332,7 @@ export const EducationView: React.FC<EducationViewProps> = ({
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -375,7 +375,7 @@ export const EducationView: React.FC<EducationViewProps> = ({
       {/* ── ARTICLES GRID ── */}
       {filteredArticles.length === 0 ? (
         <div className="text-center py-16 bg-slate-50 rounded-3xl border border-slate-200 p-8 space-y-2">
-          <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+          <BookOpen className="w-8 h-8 text-slate-500 mx-auto" />
           <h3 className="text-sm font-bold text-slate-800">No articles found</h3>
           <p className="text-xs text-slate-500">Try a different search word or select another category.</p>
         </div>
@@ -396,7 +396,7 @@ export const EducationView: React.FC<EducationViewProps> = ({
                   loading="lazy"
                 />
                 <div className="absolute top-2.5 left-2.5">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900/80 backdrop-blur-sm text-teal-300 border border-teal-500/30">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white backdrop-blur-sm text-teal-700 border border-teal-500/30">
                     {item.category}
                   </span>
                 </div>
@@ -430,13 +430,13 @@ export const EducationView: React.FC<EducationViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl flex flex-col text-slate-900 my-auto">
             {/* Modal Header Cover */}
-            <div className="relative w-full h-48 sm:h-56 bg-slate-900 shrink-0">
+            <div className="relative w-full h-48 sm:h-56 bg-white shrink-0">
               <img
                 src={getArticleImage(selectedArticle)}
                 alt={getCleanTitle(selectedArticle)}
                 className="w-full h-full object-cover opacity-85"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-white via-white to-transparent" />
 
               {/* Close Button */}
               <button
@@ -448,11 +448,11 @@ export const EducationView: React.FC<EducationViewProps> = ({
               </button>
 
               {/* Header Title on Image */}
-              <div className="absolute bottom-4 left-5 right-5 text-white">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-500/30 text-teal-200 border border-teal-500/40 inline-block mb-1.5">
+              <div className="absolute bottom-4 left-5 right-5 text-slate-900">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-500/30 text-teal-700 border border-teal-500/40 inline-block mb-1.5">
                   {selectedArticle.category}
                 </span>
-                <h2 className="text-lg sm:text-2xl font-black text-white leading-tight">
+                <h2 className="text-lg sm:text-2xl font-black text-slate-900 leading-tight">
                   {getCleanTitle(selectedArticle)}
                 </h2>
               </div>
@@ -581,7 +581,7 @@ export const EducationView: React.FC<EducationViewProps> = ({
               <h3 className="text-base font-extrabold text-slate-900">Add Health Article</h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-500 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
               </button>

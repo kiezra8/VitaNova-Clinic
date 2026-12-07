@@ -74,7 +74,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
   return (
     <div className="space-y-6 pb-20 bg-white min-h-screen text-slate-900">
       {/* Clinician Header */}
-      <div className="bg-gradient-to-r from-teal-950/70 via-slate-900 to-slate-900 p-6 rounded-3xl border border-teal-500/30">
+      <div className="bg-gradient-to-r from-teal-50 via-white to-white p-6 rounded-3xl border border-teal-500/30">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center space-x-4">
             <img
@@ -91,16 +91,16 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
               className="w-16 h-16 rounded-2xl object-cover border-2 border-teal-500/50 shadow-lg shrink-0"
             />
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400">Healthcare Worker Portal</span>
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">{clinicianTitle}</h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Council Reg: <strong className="text-slate-200">UMDPC/8412</strong> • VitaNova Outreach Division
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600">Healthcare Worker Portal</span>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{clinicianTitle}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Council Reg: <strong className="text-slate-800">UMDPC/8412</strong> • VitaNova Outreach Division
               </p>
             </div>
           </div>
 
           <div className="flex items-center space-x-2">
-            <span className="text-xs px-3 py-1.5 rounded-xl bg-slate-800 text-teal-300 font-semibold border border-slate-700">
+            <span className="text-xs px-3 py-1.5 rounded-xl bg-slate-50 text-teal-700 font-semibold border border-slate-200">
               {networkState === 'offline' ? 'Offline Charting Active' : 'Connected to Clinic Cloud'}
             </span>
           </div>
@@ -109,8 +109,8 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
 
       {/* Offline Community Workflow Helper */}
       {networkState === 'offline' && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start space-x-3 text-xs text-amber-300">
-          <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start space-x-3 text-xs text-amber-700">
+          <WifiOff className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             <strong>Offline Bedside Mode Active:</strong> You can conduct home visits, review cached patient files, log vitals, and sign clinical documentation without active internet. All records are securely cached locally in IndexedDB and will synchronize to the central registry once internet connectivity resumes.
           </p>
@@ -120,47 +120,47 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
       {/* Assigned Patient & Home Visit List */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Assigned Patient Roster */}
-        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-5 space-y-4">
-          <h2 className="text-sm font-bold text-white flex items-center justify-between">
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
+          <h2 className="text-sm font-bold text-slate-900 flex items-center justify-between">
             <span>Today's Assigned Patient</span>
-            <span className="text-[10px] font-semibold text-teal-400">1 Assigned</span>
+            <span className="text-[10px] font-semibold text-teal-600">1 Assigned</span>
           </h2>
 
           <div
             onClick={() => setSelectedVisit(assignedVisits[0])}
             className={`p-4 rounded-2xl border transition-all cursor-pointer ${
               selectedVisit?.id === assignedVisits[0]?.id
-                ? 'bg-slate-800/80 border-teal-500/50 ring-1 ring-teal-500/30'
-                : 'bg-slate-800/30 border-slate-800 hover:border-slate-700'
+                ? 'bg-slate-50 border-teal-500/50 ring-1 ring-teal-500/30'
+                : 'bg-slate-50 border-slate-200 hover:border-slate-300'
             }`}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">{patient.fullName}</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-300">
+              <h3 className="text-sm font-bold text-slate-900">{patient.fullName}</h3>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-700">
                 {patient.bloodGroup}
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">{patient.location}</p>
-            <p className="text-[11px] text-teal-400 mt-1">Diagnosis: {patient.medicalConditions[0]}</p>
-            <div className="pt-2 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-700/50 mt-2">
+            <p className="text-xs text-slate-500 mt-1">{patient.location}</p>
+            <p className="text-[11px] text-teal-600 mt-1">Diagnosis: {patient.medicalConditions[0]}</p>
+            <div className="pt-2 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-200 mt-2">
               <span>Scheduled: Today 10:00 AM</span>
-              <span className="text-emerald-400 font-semibold">Authorized Local Cache</span>
+              <span className="text-emerald-600 font-semibold">Authorized Local Cache</span>
             </div>
           </div>
         </div>
 
         {/* Right Column: Bedside Documentation & Clinical Notes Form */}
-        <div className="lg:col-span-2 bg-slate-900 rounded-3xl border border-slate-800 p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
             <div>
-              <h2 className="text-base font-bold text-white">Bedside Clinical Documentation</h2>
-              <p className="text-xs text-slate-400">
-                Patient: <strong className="text-white">{patient.fullName}</strong> • Plot 14 Ntinda-Nakawa Road
+              <h2 className="text-base font-bold text-slate-900">Bedside Clinical Documentation</h2>
+              <p className="text-xs text-slate-500">
+                Patient: <strong className="text-slate-900">{patient.fullName}</strong> • Plot 14 Ntinda-Nakawa Road
               </p>
             </div>
 
             {savedSuccess && (
-              <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-xl flex items-center space-x-1">
+              <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-xl flex items-center space-x-1">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Visit Documented Locally!</span>
               </span>
@@ -170,7 +170,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
           <form onSubmit={handleSaveDocumentation} className="space-y-4">
             {/* Vitals Recorded at Bedside */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Bedside Vitals Captured
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -180,7 +180,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
                     placeholder="Systolic"
                     value={systolic}
                     onChange={(e) => setSystolic(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900"
                   />
                   <span className="text-[10px] text-slate-500">Systolic (mmHg)</span>
                 </div>
@@ -190,7 +190,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
                     placeholder="Diastolic"
                     value={diastolic}
                     onChange={(e) => setDiastolic(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900"
                   />
                   <span className="text-[10px] text-slate-500">Diastolic (mmHg)</span>
                 </div>
@@ -200,7 +200,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
                     placeholder="Heart Rate"
                     value={pulse}
                     onChange={(e) => setPulse(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900"
                   />
                   <span className="text-[10px] text-slate-500">Pulse (bpm)</span>
                 </div>
@@ -211,7 +211,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
                     placeholder="Temp"
                     value={temp}
                     onChange={(e) => setTemp(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900"
                   />
                   <span className="text-[10px] text-slate-500">Temp (°C)</span>
                 </div>
@@ -220,29 +220,29 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
 
             {/* Clinical Progress Notes */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Progress Notes & Interventions Provided
               </label>
               <textarea
                 rows={4}
                 value={clinicalNotes}
                 onChange={(e) => setClinicalNotes(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-xs text-white focus:ring-1 focus:ring-teal-500 leading-relaxed"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:ring-1 focus:ring-teal-500 leading-relaxed"
                 required
               />
             </div>
 
             {/* Bedside Acknowledgment */}
-            <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 flex items-center space-x-3">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center space-x-3">
               <input
                 type="checkbox"
                 id="clinicianConfirm"
                 checked={patientConfirmed}
                 onChange={(e) => setPatientConfirmed(e.target.checked)}
-                className="rounded bg-slate-700 border-slate-600 text-teal-500"
+                className="rounded bg-slate-100 border-slate-300 text-teal-500"
                 required
               />
-              <label htmlFor="clinicianConfirm" className="text-xs text-slate-300 cursor-pointer">
+              <label htmlFor="clinicianConfirm" className="text-xs text-slate-600 cursor-pointer">
                 I certify that I personally evaluated the patient at the designated residence and verified vital signs and clinical stability.
               </label>
             </div>

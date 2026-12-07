@@ -155,10 +155,10 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
         <div className="p-6 rounded-3xl bg-teal-900 text-white border border-teal-600 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
                 Active Subscription
               </span>
-              <h2 className="text-xl font-bold text-white">{activePlan.name} Membership</h2>
+              <h2 className="text-xl font-bold text-slate-900">{activePlan.name} Membership</h2>
               <p className="text-xs text-teal-200/80 mt-0.5">
                 Active • UGX {activePlan.priceUGX.toLocaleString()} / month
               </p>
@@ -175,16 +175,16 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <div className="p-3.5 rounded-2xl bg-teal-950/60 border border-teal-800 text-xs">
-              <span className="text-teal-200">Doctor Consultations</span>
-              <p className="text-sm font-bold text-white mt-1">{activePlan.consultationsTotal} Remaining</p>
+              <span className="text-teal-700">Doctor Consultations</span>
+              <p className="text-sm font-bold text-slate-900 mt-1">{activePlan.consultationsTotal} Remaining</p>
             </div>
             <div className="p-3.5 rounded-2xl bg-teal-950/60 border border-teal-800 text-xs">
-              <span className="text-teal-200">Home Nursing Visits</span>
-              <p className="text-sm font-bold text-white mt-1">{activePlan.homeVisitsTotal} Included</p>
+              <span className="text-teal-700">Home Nursing Visits</span>
+              <p className="text-sm font-bold text-slate-900 mt-1">{activePlan.homeVisitsTotal} Included</p>
             </div>
             <div className="p-3.5 rounded-2xl bg-teal-950/60 border border-teal-800 text-xs">
-              <span className="text-teal-200">Outpatient Discounts</span>
-              <p className="text-sm font-bold text-white mt-1">{activePlan.discounts}</p>
+              <span className="text-teal-700">Outpatient Discounts</span>
+              <p className="text-sm font-bold text-slate-900 mt-1">{activePlan.discounts}</p>
             </div>
           </div>
         </div>
@@ -238,7 +238,7 @@ export const MembershipView: React.FC<MembershipViewProps> = ({
                     disabled={networkState === 'offline' || isThisPlanActive}
                     className={`w-full py-2.5 rounded-xl font-bold text-xs transition-colors ${
                       isThisPlanActive
-                        ? 'bg-slate-100 text-slate-400 cursor-default'
+                        ? 'bg-slate-100 text-slate-500 cursor-default'
                         : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm'
                     }`}
                   >

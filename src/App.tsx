@@ -52,6 +52,10 @@ import {
   upsertClinician,
   createCallLog,
   updateCallLog,
+  deletePatientAccount,
+  savePatientProfile,
+  fetchVitalRecords,
+  fetchMedicalRecords,
   supabase
 } from './lib/supabase';
 import { Phone, PhoneOff, Video, X } from 'lucide-react';
@@ -288,6 +292,16 @@ export const App: React.FC = () => {
   const [authModalCallPrompt, setAuthModalCallPrompt] = useState<string | null>(null);
   const [pendingCall, setPendingCall] = useState<{ clinician: HealthcareWorker; type: 'video' | 'audio' } | null>(null);
 
+  // Visitors who aren't signed in get one stable id per device (used for chats and calls)
+  const [guestId] = useState<string>(() => {
+    let g = localStorage.getItem('vitanova_guest_id');
+    if (!g) {
+      g = `pat_guest_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem('vitanova_guest_id', g);
+    }
+    return g;
+  });
+
   // Patient Authentication State
   const [currentPatientId, setCurrentPatientId] = useState<string | null>(() => {
     return typeof localStorage !== 'undefined' ? localStorage.getItem('vitanova_current_patient_id') : null;
@@ -462,6 +476,56 @@ export const App: React.FC = () => {
   const watchTelemetry = useLiveQuery(() => db.watchTelemetry.get('watch_001'));
   const outboxItems = useLiveQuery(() => db.syncOutbox.orderBy('clientTimestamp').reverse().toArray()) || [];
 
+  // Signed-in patients: bring their saved readings and records down from Supabase
+  useEffect(() => {
+    if (!isPatientLoggedIn || !currentPatientId) return;
+    const pid = currentPatientId;
+    (async () => {
+      try {
+        const [vRows, rRows] = await Promise.all([fetchVitalRecords(pid), fetchMedicalRecords(pid)]);
+        for (const r of vRows || []) {
+          if (await db.vitals.get(r.id)) continue;
+          await db.vitals.put({
+            id: r.id,
+            patientId: pid,
+            timestamp: r.recorded_at,
+            systolicBP: r.systolic_bp ?? undefined,
+            diastolicBP: r.diastolic_bp ?? undefined,
+            heartRate: r.heart_rate ?? undefined,
+            temperature: r.temperature ?? undefined,
+            spO2: r.spo2 ?? undefined,
+            weight: r.weight_kg ?? undefined,
+            bloodGlucose: r.glucose_mg_dl ?? undefined,
+            notes: r.notes ?? undefined,
+            recordedBy: r.recorded_by || pid,
+            recordedByRole: r.recorded_by_role || 'patient',
+            deviceId: 'cloud',
+            syncStatus: 'synced'
+          } as VitalRecord);
+        }
+        for (const r of rRows || []) {
+          if (await db.medicalRecords.get(r.id)) continue;
+          await db.medicalRecords.put({
+            id: r.id,
+            patientId: pid,
+            timestamp: r.recorded_at,
+            category: r.category,
+            title: r.title,
+            description: r.description || '',
+            doctorName: r.doctor_name || '',
+            doctorRole: r.doctor_role || '',
+            clinicBranch: r.clinic_branch || '',
+            attachments: Array.isArray(r.attachments) ? r.attachments : [],
+            syncStatus: 'synced',
+            auditTrail: { createdAt: r.created_at || r.recorded_at, author: r.doctor_name || '', device: 'cloud', version: 1 }
+          } as MedicalRecordEntry);
+        }
+      } catch (err) {
+        console.warn('[VitaNova] Could not load saved data', err);
+      }
+    })();
+  }, [isPatientLoggedIn, currentPatientId]);
+
   // Vitals CRUD (Offline-first: Write to IndexedDB, then queue to Outbox)
   const handleAddVital = async (vitalData: Omit<VitalRecord, 'id' | 'syncStatus'>) => {
     const id = 'vit_' + Date.now().toString(36);
@@ -472,7 +536,7 @@ export const App: React.FC = () => {
     };
 
     await db.vitals.add(newVital);
-    await syncEngine.queueChange('vitals', 'create', newVital, patient?.id);
+    await syncEngine.queueChange('vitals', 'create', newVital, vitalData.patientId || patient?.id || guestId);
   };
 
   // Medical Record Entry
@@ -485,7 +549,7 @@ export const App: React.FC = () => {
     };
 
     await db.medicalRecords.add(newEntry);
-    await syncEngine.queueChange('medicalRecord', 'create', newEntry, patient?.id);
+    await syncEngine.queueChange('medicalRecord', 'create', newEntry, newEntry.patientId || patient?.id);
   };
 
   // Home Care Request
@@ -855,7 +919,7 @@ export const App: React.FC = () => {
       setLoggedInDoctor(drIsrael);
       setIsAdmin(true);
       setCurrentRole('doctor');
-      setActiveTab('consultation');
+      setActiveTab('home');
       localStorage.setItem('vitanova_doctor_logged_in', 'true');
       localStorage.setItem('vitanova_logged_in_doctor_id', 'doc_israel');
       localStorage.setItem('vitanova_is_admin', 'true');
@@ -949,6 +1013,7 @@ export const App: React.FC = () => {
   };
 
   const handlePatientLogout = () => {
+    if (!isDoctorLoggedIn) signOutDoctor().catch(() => {});
     setIsPatientLoggedIn(false);
     setCurrentPatientId(null);
     localStorage.removeItem('vitanova_patient_logged_in');
@@ -971,6 +1036,7 @@ export const App: React.FC = () => {
           await db.patients.delete(id);
         }
       );
+      await deletePatientAccount(id);
     } catch (err) {
       console.error('[VitaNova] Account deletion failed', err);
       alert('Could not delete the account. Please try again.');
@@ -1005,7 +1071,7 @@ export const App: React.FC = () => {
 
     const callerDisplayName = isDoctorLoggedIn
       ? (loggedInDoctor?.name || 'Dr. Israel Kisakye')
-      : (details?.name?.trim() || patient?.fullName?.trim() || 'Patient');
+      : (details?.name?.trim() || (isPatientLoggedIn ? patient?.fullName?.trim() : '') || 'Patient');
     setActiveCallerName(callerDisplayName);
 
     // Broadcast across same device tabs via BroadcastChannel (instant zero-delay ring)
@@ -1058,13 +1124,9 @@ export const App: React.FC = () => {
 
     // Record Call in Local History, Supabase call_logs, & Doctor Customers
     try {
-      // Patients who aren't signed in get a stable per-device id, so doctors can tell them apart
-      let guestId = localStorage.getItem('vitanova_guest_id');
-      if (!guestId) {
-        guestId = `pat_guest_${Math.random().toString(36).slice(2, 10)}`;
-        localStorage.setItem('vitanova_guest_id', guestId);
-      }
-      const callerId = isDoctorLoggedIn ? (loggedInDoctor?.id || 'doc_israel') : (patient?.id || guestId);
+      const callerId = isDoctorLoggedIn
+        ? (loggedInDoctor?.id || 'doc_israel')
+        : (isPatientLoggedIn && patient?.id ? patient.id : guestId);
       const rawCalls = localStorage.getItem('vitanova_recent_calls');
       const existingCalls = rawCalls ? JSON.parse(rawCalls) : [];
       const newLog = {
@@ -1124,6 +1186,11 @@ export const App: React.FC = () => {
     setDirectChatTarget(clinician);
     setActiveTab('consultation');
   };
+
+  // A chat opened from elsewhere (e.g. the admin's doctor list) only opens once
+  useEffect(() => {
+    if (activeTab !== 'consultation') setDirectChatTarget(null);
+  }, [activeTab]);
 
   // Patients only see active (not deactivated) clinicians
   const activeClinicians = clinicians.filter((c) => c.verified !== false);
@@ -1225,6 +1292,7 @@ export const App: React.FC = () => {
             onSelectDoctor={() => setActiveTab('consultation')}
             onExplorePlans={() => setActiveTab('membership')}
             onEmergencyClick={() => setActiveTab('emergency')}
+            onNavigate={(tab) => setActiveTab(tab as NavTab)}
           />
         )}
 
@@ -1269,6 +1337,10 @@ export const App: React.FC = () => {
             onUpdateDemographics={async (updated) => {
               if (activePatient?.id) {
                 await db.patients.update(activePatient.id, updated);
+                if (isPatientLoggedIn) {
+                  const fresh = await db.patients.get(activePatient.id);
+                  if (fresh) await savePatientProfile(fresh);
+                }
               }
             }}
           />
@@ -1288,8 +1360,8 @@ export const App: React.FC = () => {
               setCallType(null);
             }}
             onTriggerCall={handleStartCall}
-            currentUserId={isDoctorLoggedIn ? (loggedInDoctor?.id || 'doc_israel') : (patient?.id || 'pat_user')}
-            currentUserName={isDoctorLoggedIn ? (loggedInDoctor?.name || 'Dr. Israel Kisakye') : (patient?.fullName || 'Patient')}
+            currentUserId={isDoctorLoggedIn ? (loggedInDoctor?.id || 'doc_israel') : (isPatientLoggedIn && patient?.id ? patient.id : guestId)}
+            currentUserName={isDoctorLoggedIn ? (loggedInDoctor?.name || 'Doctor') : (isPatientLoggedIn && patient?.fullName ? patient.fullName : 'Patient')}
             currentUserRole={isDoctorLoggedIn ? 'doctor' : 'patient'}
             onRequestHomeCare={handleRequestHomeCare}
             directChatClinician={directChatTarget}
@@ -1321,11 +1393,11 @@ export const App: React.FC = () => {
         )}
 
         {/* Smart Health Watch */}
-        {activeTab === 'watch' && watchTelemetry && (
+        {activeTab === 'watch' && (
           <HealthWatchView
-            watch={watchTelemetry}
-            onSyncWatchData={handleSyncWatchData}
-            onPairNewDevice={() => {}}
+            patientId={isPatientLoggedIn && patient?.id ? patient.id : guestId}
+            vitals={vitals}
+            onAddVital={handleAddVital}
           />
         )}
 
@@ -1374,7 +1446,11 @@ export const App: React.FC = () => {
 
         {/* Emergency Response */}
         {activeTab === 'emergency' && (
-          <EmergencyView networkState={networkState} />
+          <EmergencyView
+            networkState={networkState}
+            nextOfKinName={isPatientLoggedIn ? activePatient?.emergencyContact?.name : undefined}
+            nextOfKinPhone={isPatientLoggedIn ? activePatient?.emergencyContact?.phone : undefined}
+          />
         )}
 
         {/* Clinician Portal (Doctor / Nurse / Midwife / Physio) */}
@@ -1399,6 +1475,7 @@ export const App: React.FC = () => {
             clinicians={clinicians}
             onUpdateClinicians={handleUpdateClinicians}
             onTestCall={(doc) => handleStartCall(doc, 'video')}
+            onMessageDoctor={handleOpenDirectChat}
             isAdmin={isAdmin}
             onOpenAuthModal={() => {
               setAuthModalRole('doctor');

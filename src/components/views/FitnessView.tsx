@@ -250,7 +250,7 @@ export const FitnessView: React.FC<FitnessViewProps> = () => {
                     {isDone ? (
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                     ) : (
-                      <Circle className="w-5 h-5 text-slate-400 shrink-0" />
+                      <Circle className="w-5 h-5 text-slate-500 shrink-0" />
                     )}
                     <span className={`text-xs font-semibold ${isDone ? 'line-through text-slate-500' : ''}`}>
                       {task}
