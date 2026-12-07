@@ -267,6 +267,28 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         }
       } catch (_) {}
 
+      // 2b. From the online call history (every call this doctor has had, on any device)
+      try {
+        const remoteCalls = await fetchCallLogs(currentUserId, 500);
+        remoteCalls.forEach((cl) => {
+          const otherId = cl.callerId === currentUserId ? cl.calleeId : cl.callerId;
+          const otherName = cl.callerId === currentUserId ? cl.calleeName : cl.callerName;
+          if (!otherId || otherId === currentUserId) return;
+          const existing = customersMap.get(otherId);
+          if (!existing) {
+            customersMap.set(otherId, {
+              id: otherId,
+              name: otherName || 'Patient',
+              avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+              lastMessage: `${cl.callType === 'audio' ? 'Voice' : 'Video'} call`,
+              lastTime: cl.startedAt ? formatMessageTime(cl.startedAt) : undefined
+            });
+          } else if ((!existing.name || existing.name === 'Patient') && otherName) {
+            existing.name = otherName;
+          }
+        });
+      } catch (_) {}
+
       // 3. From Supabase conversations
       try {
         const convs = await fetchConversations(currentUserId);
@@ -287,7 +309,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
     };
 
     loadDoctorCustomers();
-  }, [currentUserRole, currentUserId]);
+  }, [currentUserRole, currentUserId, viewTab]);
 
   // Build last message and unread count per clinician (for patient sidebar)
   useEffect(() => {

@@ -9,6 +9,26 @@ let ringbackTimer: ReturnType<typeof setInterval> | null = null;
 
 let incomingRingtoneTimer: ReturnType<typeof setInterval> | null = null;
 
+// Each ringing sound plays through its own output "bus". Stopping a tone disconnects the bus,
+// which silences it at once (including a beep that has already started).
+let ringbackBus: GainNode | null = null;
+let incomingBus: GainNode | null = null;
+
+const newBus = (ctx: AudioContext): GainNode => {
+  const bus = ctx.createGain();
+  bus.gain.value = 1;
+  bus.connect(ctx.destination);
+  return bus;
+};
+
+const killBus = (bus: GainNode | null) => {
+  if (!bus) return;
+  try {
+    bus.gain.value = 0;
+    bus.disconnect();
+  } catch (_) {}
+};
+
 const getAudioContext = (): AudioContext => {
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -28,17 +48,19 @@ export const startRingbackTone = () => {
   stopRingbackTone();
   try {
     const ctx = getAudioContext();
+    const bus = newBus(ctx);
+    ringbackBus = bus;
 
     const playBeep = () => {
       try {
-        if (!audioCtx || audioCtx.state === 'closed') return;
+        if (!audioCtx || audioCtx.state === 'closed' || ringbackBus !== bus) return;
         const now = ctx.currentTime;
         const gain = ctx.createGain();
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08);
         gain.gain.setValueAtTime(0.08, now + 1.4);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
-        gain.connect(ctx.destination);
+        gain.connect(bus);
 
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
@@ -67,6 +89,8 @@ export const stopRingbackTone = () => {
     clearInterval(ringbackTimer);
     ringbackTimer = null;
   }
+  killBus(ringbackBus);
+  ringbackBus = null;
   try {
     if (ringbackOsc1) { ringbackOsc1.stop(); ringbackOsc1.disconnect(); ringbackOsc1 = null; }
     if (ringbackOsc2) { ringbackOsc2.stop(); ringbackOsc2.disconnect(); ringbackOsc2 = null; }
@@ -82,10 +106,12 @@ export const startIncomingCallTone = () => {
   stopIncomingCallTone();
   try {
     const ctx = getAudioContext();
+    const bus = newBus(ctx);
+    incomingBus = bus;
 
     const playChime = () => {
       try {
-        if (!audioCtx || audioCtx.state === 'closed') return;
+        if (!audioCtx || audioCtx.state === 'closed' || incomingBus !== bus) return;
         const now = ctx.currentTime;
         const notes = [659.25, 830.61, 987.77, 1318.51]; // E5, G#5, B5, E6
         notes.forEach((freq, i) => {
@@ -101,7 +127,7 @@ export const startIncomingCallTone = () => {
           gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(bus);
 
           osc.start(start);
           osc.stop(start + 0.36);
@@ -119,6 +145,8 @@ export const stopIncomingCallTone = () => {
     clearInterval(incomingRingtoneTimer);
     incomingRingtoneTimer = null;
   }
+  killBus(incomingBus);
+  incomingBus = null;
 };
 
 /**

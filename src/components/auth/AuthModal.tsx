@@ -14,6 +14,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { db } from '../../lib/db';
+import { signInDoctor, signOutDoctor, fetchClinicianByEmail } from '../../lib/supabase';
 import { PatientProfile, HealthcareWorker } from '../../types';
 
 interface AuthModalProps {
@@ -146,88 +147,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       // DOCTOR FLOW
       if (role === 'doctor') {
         if (action === 'signin') {
-          // Standard doctor sign in lookup
-          const storedDocs = localStorage.getItem('vitanova_registered_doctors');
-          let foundDoc: HealthcareWorker | null = null;
-          if (storedDocs) {
-            try {
-              const list: HealthcareWorker[] = JSON.parse(storedDocs);
-              foundDoc = list.find((d) => d.email?.toLowerCase() === cleanEmail) || null;
-            } catch (_) {}
-          }
-
-          if (foundDoc) {
-            setSuccessMessage(`Welcome back, ${foundDoc.name}!`);
-            setTimeout(() => {
-              onDoctorLogin(foundDoc!, false);
-              onClose();
-            }, 500);
+          // Real login: the admin created this doctor's email + password
+          const { user, error } = await signInDoctor(cleanEmail, cleanPass);
+          if (error || !user) {
+            setErrorMessage('Wrong email or password. Please check the details the admin gave you.');
             return;
           }
-
-          // If no doctor matched
-          setErrorMessage('Invalid doctor email or password. Please verify your credentials.');
+          const clinician = await fetchClinicianByEmail(cleanEmail);
+          if (!clinician) {
+            await signOutDoctor();
+            setErrorMessage('This doctor account is deactivated or not registered. Please contact the VitaNova admin.');
+            return;
+          }
+          setSuccessMessage(`Welcome back, ${clinician.name}!`);
+          setTimeout(() => {
+            onDoctorLogin(clinician as HealthcareWorker, false);
+            onClose();
+          }, 500);
           return;
         } else {
-          // DOCTOR SIGN UP / REGISTRATION
-          if (!fullName.trim()) {
-            setErrorMessage('Please enter your full name.');
-            return;
-          }
-          if (!cleanEmail) {
-            setErrorMessage('Please provide a valid clinic email.');
-            return;
-          }
-          if (cleanPass.length < 6) {
-            setErrorMessage('Password must be at least 6 characters.');
-            return;
-          }
-
-          const docId = `doc_${Date.now().toString(36)}`;
-          const avatar =
-            profilePictureUrl ||
-            'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80';
-
-          const newDoctor: HealthcareWorker = {
-            id: docId,
-            name: fullName.startsWith('Dr.') ? fullName : `Dr. ${fullName}`,
-            profession: 'Doctor',
-            specialty: specialty.trim() || 'General Physician',
-            experienceYears: experienceYears || 5,
-            verified: true,
-            available: true,
-            feeUGX: feeUGX || 45000,
-            avatar,
-            phone: phone.trim(),
-            whatsapp: phone.trim(),
-            email: cleanEmail,
-            inAppCallRoom: `vitanova-${docId}`,
-            bio: `${specialty} at VitaNova Telehealth Network. Dedicated to personalized patient care.`,
-            languages: ['English', 'Luganda'],
-            rating: 5.0,
-            reviewCount: 1,
-            registrationNumber: `UMDPC-${Date.now().toString().slice(-6)}`,
-            education: 'MBChB Medicine & Surgery',
-            hospitalAffiliation: 'VitaNova Health Clinic',
-            conditionsTreated: ['Primary Care', 'Telehealth Consultation'],
-            availabilityHours: 'Daily: 8:00 AM – 8:00 PM',
-            responseSpeed: '< 5 mins direct response'
-          };
-
-          // Save to local registered doctors
-          try {
-            const stored = localStorage.getItem('vitanova_registered_doctors');
-            const list: HealthcareWorker[] = stored ? JSON.parse(stored) : [];
-            list.push(newDoctor);
-            localStorage.setItem('vitanova_registered_doctors', JSON.stringify(list));
-          } catch (_) {}
-
-          await onRegisterDoctor(newDoctor);
-          setSuccessMessage(`Account created! Welcome, ${newDoctor.name}!`);
-          setTimeout(() => {
-            onDoctorLogin(newDoctor, false);
-            onClose();
-          }, 600);
+          // Doctors don't register themselves: the admin creates their account
+          setErrorMessage('Doctor accounts are created by the VitaNova admin. Please ask the admin for your email and password.');
           return;
         }
       }
@@ -353,6 +293,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={() => {
               setRole('doctor');
+              setAction('signin');
               setErrorMessage(null);
             }}
             className={`py-2 rounded-xl flex items-center justify-center space-x-1.5 transition-all ${
@@ -404,7 +345,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setAction('signup');
                 setErrorMessage(null);
               }}
-              className={`px-2 py-1 rounded-md transition-colors ${
+              className={`px-2 py-1 rounded-md transition-colors ${role === 'doctor' ? 'hidden' : ''} ${
                 action === 'signup' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
               }`}
             >

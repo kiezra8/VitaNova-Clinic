@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
   Users,
@@ -23,10 +23,18 @@ import {
   BadgeCheck,
   Video,
   Trash2,
-  Lock
+  Lock,
+  Power
 } from 'lucide-react';
 import { SyncOutboxItem, HealthcareWorker } from '../../types';
-import { signUpDoctor, upsertClinician, deleteClinician } from '../../lib/supabase';
+import {
+  createDoctorLogin,
+  upsertClinician,
+  deleteClinician,
+  setClinicianActive,
+  fetchAllCallLogs,
+  CallLog
+} from '../../lib/supabase';
 
 interface AdminDashboardProps {
   outboxItems: SyncOutboxItem[];
@@ -70,6 +78,31 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
   const [docAvatarFile, setDocAvatarFile] = useState<File | null>(null);
   const [docBio, setDocBio] = useState<string>('');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+
+  // All calls in the clinic
+  const [allCalls, setAllCalls] = useState<CallLog[]>([]);
+  const [callsLoading, setCallsLoading] = useState<boolean>(false);
+  const [callDoctorFilter, setCallDoctorFilter] = useState<string>('all');
+
+  const loadCalls = useCallback(async () => {
+    setCallsLoading(true);
+    try {
+      setAllCalls(await fetchAllCallLogs(500));
+    } finally {
+      setCallsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAdmin) loadCalls();
+  }, [isAdmin, loadCalls]);
+
+  const showError = (msg: string) => {
+    setSaveErrorMsg(msg);
+    setTimeout(() => setSaveErrorMsg(null), 7000);
+  };
 
   const pendingItems = outboxItems.filter(i => i.status === 'pending');
   const syncedItems = outboxItems.filter(i => i.status === 'synced');
@@ -89,7 +122,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     setDocPhone(doc.phone || '+256 772 888 888');
     setDocWhatsApp(doc.whatsapp || doc.phone || '+256 772 888 888');
     setDocEmail(doc.email || '');
-    setDocPassword(doc.password || '');
+    setDocPassword(''); // only filled in to give a doctor without a login their first password
     setDocFee(doc.feeUGX || 45000);
     setDocExp(doc.experienceYears || 10);
     setDocAvatar(doc.avatar);
@@ -113,9 +146,18 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     setDocBio('');
   };
 
-  const handleSaveEditDoctor = (e: React.FormEvent) => {
+  const handleSaveEditDoctor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingDoctor || !onUpdateClinicians) return;
+
+    // A password typed here creates the doctor's login (for doctors who don't have one yet)
+    if (docPassword.trim()) {
+      const { error } = await createDoctorLogin(docEmail.trim(), docPassword.trim());
+      if (error) {
+        showError(`Login not created for ${docName.trim()}: ${error}`);
+        return;
+      }
+    }
 
     const targetAvatar = docAvatar.trim() || editingDoctor.avatar;
 
@@ -129,7 +171,6 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
           phone: docPhone.trim(),
           whatsapp: docWhatsApp.trim(),
           email: docEmail.trim(),
-          password: docPassword.trim() || '88888888',
           feeUGX: Number(docFee),
           experienceYears: Number(docExp),
           avatar: targetAvatar,
@@ -155,8 +196,8 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       avatar: targetAvatar,
       avatarUrl: targetAvatar,
       languages: editingDoctor.languages || ['English', 'Luganda'],
-      verified: true,
-      available: true,
+      verified: editingDoctor.verified !== false,
+      available: editingDoctor.verified !== false,
       hospitalAffiliation: editingDoctor.hospitalAffiliation || 'VitaNova Clinic'
     }, docAvatarFile).then((res) => {
       if (res?.data?.avatar_url && res.data.avatar_url !== targetAvatar) {
@@ -177,7 +218,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
   };
 
   const handleDeleteClinician = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to permanently remove ${name} from VitaNova Clinic staff?`)) {
+    if (!window.confirm(`Permanently delete ${name}? They will disappear from the app and can no longer sign in.`)) {
       return;
     }
     if (!onUpdateClinicians) return;
@@ -194,9 +235,40 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     setTimeout(() => setSaveSuccessMsg(null), 3500);
   };
 
-  const handleCreateNewDoctor = (e: React.FormEvent) => {
+  const handleToggleActive = async (doc: HealthcareWorker) => {
+    if (!onUpdateClinicians) return;
+    const makeActive = doc.verified === false;
+    if (!makeActive && !window.confirm(`Deactivate ${doc.name}? Patients won't see them and they can't sign in until you activate them again.`)) {
+      return;
+    }
+    const { error } = await setClinicianActive(doc.id, makeActive);
+    if (error) {
+      showError(`Could not update ${doc.name}: ${error}`);
+      return;
+    }
+    onUpdateClinicians(
+      clinicians.map((c) => (c.id === doc.id ? { ...c, verified: makeActive, available: makeActive } : c))
+    );
+    setSaveSuccessMsg(`${doc.name} ${makeActive ? 'activated' : 'deactivated'}.`);
+    setTimeout(() => setSaveSuccessMsg(null), 3500);
+  };
+
+  const handleCreateNewDoctor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!docName.trim() || !onUpdateClinicians) return;
+    if (!docEmail.trim() || docPassword.trim().length < 6) {
+      showError('Enter the doctor email and a password of at least 6 characters.');
+      return;
+    }
+
+    // 1. Create the doctor's login first, so we never list a doctor who can't sign in
+    setIsCreating(true);
+    const { error: loginError } = await createDoctorLogin(docEmail.trim(), docPassword.trim());
+    setIsCreating(false);
+    if (loginError) {
+      showError(loginError);
+      return;
+    }
 
     const newDocId = `doc_${Date.now()}`;
     const newDoc: HealthcareWorker = {
@@ -206,8 +278,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       specialty: docSpecialty.trim() || 'General Practitioner',
       phone: docPhone.trim() || '+256 772 888 888',
       whatsapp: docWhatsApp.trim() || docPhone.trim() || '+256 772 888 888',
-      email: docEmail.trim() || 'israelezrakisakye@gmail.com',
-      password: docPassword.trim() || '88888888',
+      email: docEmail.trim().toLowerCase(),
       experienceYears: Number(docExp) || 5,
       verified: true,
       available: true,
@@ -220,13 +291,6 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       inAppCallRoom: `vitanova-${newDocId.replace(/_/g, '-')}`,
       hospitalAffiliation: 'VitaNova Nakawa & Mulago Hospital'
     };
-
-    // 1. Create account in Supabase Auth so clinician can log in
-    if (docEmail.trim() && docPassword.trim()) {
-      signUpDoctor(docEmail.trim(), docPassword.trim()).catch((err) => {
-        console.warn('Supabase Auth auto-registration:', err);
-      });
-    }
 
     // 2. Insert into Supabase clinicians database table
     upsertClinician({
@@ -259,7 +323,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     onUpdateClinicians(updatedList);
     setShowAddDoctorModal(false);
     setDocAvatarFile(null);
-    setSaveSuccessMsg(`New doctor registered & authorized for ${newDoc.name} (${newDoc.email})!`);
+    setSaveSuccessMsg(`${newDoc.name} can now sign in with ${newDoc.email} and the password you set.`);
     setTimeout(() => setSaveSuccessMsg(null), 3500);
   };
 
@@ -335,6 +399,16 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {saveErrorMsg && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[min(92vw,480px)] p-4 rounded-2xl bg-rose-600 text-white text-sm font-semibold flex items-start gap-2 shadow-2xl">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+          <span className="flex-1">{saveErrorMsg}</span>
+          <button type="button" onClick={() => setSaveErrorMsg(null)} className="shrink-0" aria-label="Dismiss">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* ── SECTION 1: DOCTORS DIRECTORY & PHONE NUMBER REGISTRY ── */}
       <div className="bg-slate-900 rounded-3xl border border-slate-800 p-5 sm:p-6 space-y-5 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
@@ -369,7 +443,9 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
           {clinicians.map((doc) => (
             <div
               key={doc.id}
-              className="p-4 rounded-2xl bg-slate-800/40 border border-slate-800 hover:border-slate-700 flex flex-col justify-between space-y-3 transition-all"
+              className={`p-4 rounded-2xl bg-slate-800/40 border border-slate-800 hover:border-slate-700 flex flex-col justify-between space-y-3 transition-all ${
+                doc.verified === false ? 'opacity-60' : ''
+              }`}
             >
               <div className="flex items-start space-x-3">
                 <div className="relative shrink-0">
@@ -378,13 +454,22 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                     alt={doc.name}
                     className="w-14 h-14 rounded-2xl object-cover border-2 border-teal-500/40 shadow-md"
                   />
-                  <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-slate-900" />
+                  <span
+                    className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-slate-900 ${
+                      doc.verified === false ? 'bg-slate-500' : 'bg-emerald-500'
+                    }`}
+                  />
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center space-x-1">
                     <h3 className="text-sm font-bold text-white truncate">{doc.name}</h3>
-                    {doc.verified && <BadgeCheck className="w-3.5 h-3.5 text-teal-400 shrink-0" />}
+                    {doc.verified !== false && <BadgeCheck className="w-3.5 h-3.5 text-teal-400 shrink-0" />}
+                    {doc.verified === false && (
+                      <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-slate-700 text-slate-300 shrink-0">
+                        Deactivated
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-teal-300 font-medium truncate">{doc.specialty}</p>
                   <p className="text-[10px] text-slate-400 mt-0.5">{doc.profession} • {doc.experienceYears} yrs exp</p>
@@ -443,6 +528,19 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
 
                 <button
                   type="button"
+                  onClick={() => handleToggleActive(doc)}
+                  className={`p-2 rounded-xl border transition-colors ${
+                    doc.verified === false
+                      ? 'bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white border-emerald-500/30'
+                      : 'bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-white border-amber-500/30'
+                  }`}
+                  title={doc.verified === false ? `Activate ${doc.name}` : `Deactivate ${doc.name}`}
+                >
+                  <Power className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleDeleteClinician(doc.id, doc.name)}
                   className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/20 transition-colors"
                   title={`Delete ${doc.name}`}
@@ -465,6 +563,119 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* ── ALL CALLS: every call doctors have had ── */}
+      <div className="bg-slate-900 rounded-3xl border border-slate-800 p-5 sm:p-6 space-y-4 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400">
+              <PhoneCall className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-white">All Calls</h2>
+              <p className="text-xs text-slate-400">Every call between patients and doctors</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={callDoctorFilter}
+              onChange={(e) => setCallDoctorFilter(e.target.value)}
+              className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-500"
+            >
+              <option value="all">All doctors</option>
+              {clinicians.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={loadCalls}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+              title="Refresh"
+            >
+              <RefreshCw className={`w-4 h-4 ${callsLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {(() => {
+          const docIds = new Set(clinicians.map((c) => c.id));
+          const docName = (id: string) => clinicians.find((c) => c.id === id)?.name;
+          const rows = allCalls
+            .map((cl) => {
+              const doctorId = docIds.has(cl.calleeId) ? cl.calleeId : docIds.has(cl.callerId) ? cl.callerId : cl.calleeId;
+              const doctorIsCallee = doctorId === cl.calleeId;
+              return {
+                ...cl,
+                doctorId,
+                doctorName: docName(doctorId) || (doctorIsCallee ? cl.calleeName : cl.callerName),
+                patientName: doctorIsCallee ? cl.callerName : cl.calleeName
+              };
+            })
+            .filter((r) => callDoctorFilter === 'all' || r.doctorId === callDoctorFilter);
+
+          if (rows.length === 0) {
+            return (
+              <p className="text-xs text-slate-400 py-6 text-center">
+                {callsLoading ? 'Loading calls…' : 'No calls yet.'}
+              </p>
+            );
+          }
+
+          const statusStyle: Record<string, string> = {
+            answered: 'bg-emerald-500/15 text-emerald-300',
+            ended: 'bg-emerald-500/15 text-emerald-300',
+            missed: 'bg-rose-500/15 text-rose-300',
+            declined: 'bg-amber-500/15 text-amber-300',
+            ringing: 'bg-slate-700 text-slate-300'
+          };
+          const dur = (sec: number) =>
+            sec > 0 ? `${Math.floor(sec / 60)}m ${(sec % 60).toString().padStart(2, '0')}s` : '—';
+
+          return (
+            <div className="overflow-x-auto -mx-1">
+              <p className="text-[11px] text-slate-400 px-1 mb-2">{rows.length} call{rows.length === 1 ? '' : 's'}</p>
+              <table className="w-full text-xs text-left">
+                <thead className="text-[10px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-2 py-2 font-bold">When</th>
+                    <th className="px-2 py-2 font-bold">Doctor</th>
+                    <th className="px-2 py-2 font-bold">Patient</th>
+                    <th className="px-2 py-2 font-bold">Type</th>
+                    <th className="px-2 py-2 font-bold">Status</th>
+                    <th className="px-2 py-2 font-bold">Duration</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {rows.map((r) => (
+                    <tr key={r.id} className="text-slate-200">
+                      <td className="px-2 py-2 whitespace-nowrap text-slate-400">
+                        {r.startedAt
+                          ? new Date(r.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                          : '—'}
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap font-semibold">{r.doctorName}</td>
+                      <td className="px-2 py-2 whitespace-nowrap">{r.patientName || 'Patient'}</td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1">
+                          {r.callType === 'audio' ? <Phone className="w-3 h-3" /> : <Video className="w-3 h-3" />}
+                          {r.callType === 'audio' ? 'Voice' : 'Video'}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${statusStyle[r.status] || 'bg-slate-700 text-slate-300'}`}>
+                          {r.status === 'ended' ? 'completed' : r.status}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap font-mono text-slate-300">{dur(r.durationSec)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
       </div>
 
       {/* ── SECTION 2: CLINIC OPERATIONS & DISPATCH ── */}
@@ -691,15 +902,15 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-400 font-semibold mb-1">Account Password (For Telehealth App Login)</label>
+                <label className="block text-slate-400 font-semibold mb-1">Give Login Password (only if this doctor has no login yet)</label>
                 <input
                   type="password"
-                  placeholder="Enter new password"
+                  placeholder="Leave empty to keep the current login"
                   value={docPassword}
                   onChange={(e) => setDocPassword(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
                 />
-                <p className="text-[10px] text-teal-400 mt-1">Clinician uses their email and this password to log in and receive in-app telehealth calls.</p>
+                <p className="text-[10px] text-teal-400 mt-1">Creates a login for this email. An existing login's password can't be changed here.</p>
               </div>
 
               <div>
@@ -954,9 +1165,10 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-400 hover:from-teal-400 hover:to-emerald-300 text-slate-950 font-black shadow-md shadow-teal-500/20"
+                  disabled={isCreating}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-400 hover:from-teal-400 hover:to-emerald-300 disabled:opacity-60 text-slate-950 font-black shadow-md shadow-teal-500/20"
                 >
-                  Register Doctor
+                  {isCreating ? 'Creating…' : 'Register Doctor'}
                 </button>
               </div>
             </form>

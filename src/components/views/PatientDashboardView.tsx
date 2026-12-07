@@ -250,7 +250,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
 
       {/* ── 1. CAROUSEL ─────────────────────────────────────────────────── */}
       <div
-        className="relative w-screen left-1/2 -translate-x-1/2 overflow-hidden cursor-pointer bg-slate-900 h-[230px] sm:h-[320px] lg:h-[400px]"
+        className="relative w-screen left-1/2 -translate-x-1/2 overflow-hidden cursor-pointer h-[230px] sm:h-[320px] lg:h-[400px]"
         onTouchStart={() => setIsPaused(true)}
         onTouchEnd={() => setIsPaused(false)}
         onMouseEnter={() => setIsPaused(true)}
@@ -266,7 +266,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           >
             <img
               src={slide.image}
-              srcSet={[800, 1400, 2000]
+              srcSet={[800, 1400, 2000, 2600]
                 .map((w) => `${slide.image.replace(/w=\d+/, `w=${w}`)} ${w}w`)
                 .join(', ')}
               sizes="100vw"
@@ -275,13 +275,12 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
               className="w-full h-full object-cover"
               style={{ objectPosition: slide.focus }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
 
             <div className="absolute bottom-0 left-0 right-0 p-5 max-w-7xl mx-auto sm:px-6 lg:px-8">
-              <h2 className="text-lg sm:text-xl font-extrabold text-white leading-snug">
+              <h2 className="text-lg sm:text-2xl font-extrabold text-white leading-snug [text-shadow:0_1px_3px_rgba(0,0,0,0.75),0_2px_12px_rgba(0,0,0,0.5)]">
                 {slide.label}
               </h2>
-              <p className="text-xs text-slate-200 mt-0.5 opacity-90">{slide.subtitle}</p>
+              <p className="text-xs sm:text-sm font-semibold text-white mt-0.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.85),0_2px_10px_rgba(0,0,0,0.6)]">{slide.subtitle}</p>
             </div>
           </div>
         ))}

@@ -20,6 +20,7 @@ import {
   VideoOff,
   SwitchCamera,
   Volume2,
+  Volume1,
   ShieldCheck,
   AlertCircle
 } from 'lucide-react';
@@ -74,6 +75,27 @@ function useAttachStream(
   }, [ref, stream]);
 }
 
+/**
+ * Loudspeaker / earpiece. Phones that expose both outputs to the browser get a real switch
+ * (setSinkId); everywhere else "speaker on" plays the call louder through a limiter.
+ */
+async function routeAudioOutput(el: HTMLMediaElement, speaker: boolean): Promise<boolean> {
+  const anyEl = el as any;
+  if (typeof anyEl.setSinkId !== 'function' || !navigator.mediaDevices?.enumerateDevices) return false;
+  try {
+    const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+    const speakerDev = outs.find((d) => /speaker/i.test(d.label));
+    const earDev = outs.find((d) => /earpiece|receiver|handset/i.test(d.label));
+    if (!speakerDev || !earDev) return false;
+    await anyEl.setSinkId((speaker ? speakerDev : earDev).deviceId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type Booster = { ctx: AudioContext; src: MediaStreamAudioSourceNode };
+
 export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   clinician,
   callType,
@@ -102,6 +124,8 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   const [needsTap, setNeedsTap] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [durationSec, setDurationSec] = useState(0);
+  const [speakerOn, setSpeakerOn] = useState(callType === 'video');
+  const boosterRef = useRef<Booster | null>(null);
 
   const engineRef = useRef<PeerCall | null>(null);
   const endedRef = useRef(false);
@@ -309,12 +333,73 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
 
   useAttachStream(bigVideoRef, showLocalFull ? localStream : bigStream, () => setNeedsTap(true));
   useAttachStream(smallVideoRef, showLocalFull ? null : smallStream);
-  useAttachStream(remoteAudioRef, isVideo ? null : remoteStream, () => setNeedsTap(true));
+  // The other person's voice always plays through one <audio> element (videos stay muted),
+  // so the loudspeaker switch has a single place to act on.
+  useAttachStream(remoteAudioRef, remoteStream, () => setNeedsTap(true));
+
+  // ── Loudspeaker ──────────────────────────────────────────────────────────
+
+  const stopBooster = () => {
+    const b = boosterRef.current;
+    boosterRef.current = null;
+    if (b) {
+      try { b.src.disconnect(); } catch { /* already gone */ }
+      b.ctx.close().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const el = remoteAudioRef.current;
+    if (!el || !remoteStream || remoteStream.getAudioTracks().length === 0) return;
+    let cancelled = false;
+    (async () => {
+      if (await routeAudioOutput(el, speakerOn)) {
+        if (cancelled) return;
+        stopBooster();
+        el.muted = false;
+        return;
+      }
+      if (cancelled) return;
+      stopBooster();
+      if (!speakerOn) {
+        el.muted = false;
+        return;
+      }
+      try {
+        const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+        const ctx: AudioContext = new Ctx();
+        const src = ctx.createMediaStreamSource(remoteStream);
+        const gain = ctx.createGain();
+        gain.gain.value = 2.2;
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -6;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 12;
+        src.connect(gain).connect(limiter).connect(ctx.destination);
+        await ctx.resume().catch(() => {});
+        if (cancelled || ctx.state !== 'running') {
+          ctx.close().catch(() => {});
+          el.muted = false;
+          return;
+        }
+        boosterRef.current = { ctx, src };
+        el.muted = true; // the louder copy plays instead
+      } catch {
+        el.muted = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [speakerOn, remoteStream]);
+
+  useEffect(() => () => stopBooster(), []);
 
   const unlockAudio = () => {
     setNeedsTap(false);
     bigVideoRef.current?.play().catch(() => {});
     remoteAudioRef.current?.play().catch(() => {});
+    boosterRef.current?.ctx.resume().catch(() => {});
   };
 
   // ── Controls ─────────────────────────────────────────────────────────────
@@ -423,8 +508,8 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       className="fixed inset-0 z-[10002] bg-black overflow-hidden select-none"
       onClick={() => setControlsVisible(true)}
     >
-      {/* Remote audio for voice calls */}
-      {!isVideo && <audio ref={remoteAudioRef} autoPlay playsInline />}
+      {/* The other person's voice (voice and video calls) */}
+      <audio ref={remoteAudioRef} autoPlay playsInline />
 
       {/* ── Main area ── */}
       {isVideo ? (
@@ -433,7 +518,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             ref={bigVideoRef}
             autoPlay
             playsInline
-            muted={showLocalFull || swapped}
+            muted
             className={`absolute inset-0 w-full h-full object-cover bg-black ${
               (showLocalFull || swapped) && facing === 'user' ? '-scale-x-100' : ''
             } ${
@@ -490,7 +575,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             ref={smallVideoRef}
             autoPlay
             playsInline
-            muted={!swapped}
+            muted
             className={`w-full h-full object-cover ${!swapped && facing === 'user' ? '-scale-x-100' : ''} ${
               (swapped ? remoteHasVideo : camOn) ? 'opacity-100' : 'opacity-0'
             }`}
@@ -527,7 +612,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       {/* ── Bottom controls ── */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`absolute bottom-0 inset-x-0 pb-[max(env(safe-area-inset-bottom),1.75rem)] pt-4 flex items-center justify-center gap-5 z-20 transition-all duration-300 ${
+        className={`absolute bottom-0 inset-x-0 pb-[max(env(safe-area-inset-bottom),1.75rem)] pt-4 flex items-center justify-center gap-3 sm:gap-5 z-20 transition-all duration-300 ${
           controlsVisible || !isConnectedLike || !isVideo ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none'
         }`}
       >
@@ -541,6 +626,14 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             {camOn ? <VideoIcon className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
           </button>
         )}
+        <button
+          onClick={() => setSpeakerOn((v) => !v)}
+          className={ctrlBtn(!speakerOn)}
+          title={speakerOn ? 'Loudspeaker on' : 'Loudspeaker off'}
+          aria-pressed={speakerOn}
+        >
+          {speakerOn ? <Volume2 className="w-6 h-6" /> : <Volume1 className="w-6 h-6" />}
+        </button>
         <button onClick={toggleMic} className={ctrlBtn(micOn)} title={micOn ? 'Mute' : 'Unmute'}>
           {micOn ? <Mic className="w-6 h-6" /> : <MicOff className="w-6 h-6" />}
         </button>

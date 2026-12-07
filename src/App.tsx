@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, seedInitialDataIfEmpty } from './lib/db';
 import { networkSentinel } from './lib/network';
@@ -313,6 +313,11 @@ export const App: React.FC = () => {
       return DEFAULT_CLINICIANS.find((c) => c.id === docIdFromUrl) || DEFAULT_CLINICIANS[0];
     } else if (isDoctorFromUrl || isDocSaved) {
       if (savedDocId && savedDocId !== 'doc_israel') {
+        // Doctors created by the admin aren't in the built-in list: restore the saved profile
+        try {
+          const saved = JSON.parse(localStorage.getItem('vitanova_logged_in_doctor') || 'null');
+          if (saved && saved.id === savedDocId) return saved as HealthcareWorker;
+        } catch (_) {}
         return DEFAULT_CLINICIANS.find((c) => c.id === savedDocId) || DEFAULT_CLINICIANS[0];
       }
       return DEFAULT_CLINICIANS[0]; // Dr. Israel Kisakye
@@ -346,15 +351,34 @@ export const App: React.FC = () => {
     const unsubNet = networkSentinel.subscribe((state) => { setNetworkState(state); });
     const unsubSync = syncEngine.subscribe((info) => { setSyncInfo(info); });
 
-    // Pull clinicians from Supabase
-    fetchClinicians()
+    // Pull clinicians from Supabase — the database is the source of truth, so doctors the admin
+    // deleted don't come back from this device's cache. Deactivated ones are kept (admin sees them).
+    fetchClinicians(true)
       .then((data) => {
         if (data && data.length > 0) {
-          setClinicians((prev) => {
-            const ids = new Set((data as any[]).map((d) => d.id));
-            const extra = prev.filter((p) => !ids.has(p.id));
-            return [...(data as any[]), ...extra];
-          });
+          setClinicians(data as any[]);
+          // A doctor the admin deactivated or deleted is signed out
+          const docId = localStorage.getItem('vitanova_logged_in_doctor_id');
+          const signedInAsDoctor = localStorage.getItem('vitanova_doctor_logged_in') === 'true';
+          const adminFlag = localStorage.getItem('vitanova_is_admin') === 'true';
+          if (signedInAsDoctor && docId && !adminFlag) {
+            const row = (data as any[]).find((d) => d.id === docId);
+            if (!row || row.verified === false) {
+              signOutDoctor().catch(() => {});
+              setIsDoctorLoggedIn(false);
+              setLoggedInDoctor(null);
+              setCurrentRole('patient');
+              localStorage.removeItem('vitanova_doctor_logged_in');
+              localStorage.removeItem('vitanova_logged_in_doctor_id');
+              localStorage.removeItem('vitanova_logged_in_doctor');
+            } else {
+              setLoggedInDoctor(row);
+              localStorage.setItem('vitanova_logged_in_doctor', JSON.stringify(row));
+            }
+          }
+          try {
+            localStorage.setItem('vitanova_custom_clinicians', JSON.stringify(data));
+          } catch (_) {}
         }
       })
       .catch(() => {});
@@ -391,6 +415,7 @@ export const App: React.FC = () => {
           setCurrentRole('doctor');
           localStorage.setItem('vitanova_doctor_logged_in', 'true');
           localStorage.setItem('vitanova_logged_in_doctor_id', clinician.id);
+          localStorage.setItem('vitanova_logged_in_doctor', JSON.stringify(clinician));
         }
       } catch (_) {}
     });
@@ -615,6 +640,27 @@ export const App: React.FC = () => {
     phone: ''
   });
 
+  // Calls that were already answered, declined or hung up. Survives the listener restarting
+  // (e.g. when a call starts or ends), so the same call never rings a second time.
+  const finishedCallSessionsRef = useRef<Set<string>>(new Set());
+  const ringingSessionRef = useRef<string | null>(null);
+
+  const stopRingingFor = useCallback((sessionId?: string | null) => {
+    if (sessionId) finishedCallSessionsRef.current.add(sessionId);
+    if (!sessionId || !ringingSessionRef.current || ringingSessionRef.current === sessionId) {
+      ringingSessionRef.current = null;
+      stopIncomingCallTone();
+      setIncomingCall((cur) => (!cur || !sessionId || cur.sessionId === sessionId ? null : cur));
+    }
+  }, []);
+
+  // Stop ringing if nobody answers within 65 s (the caller gives up after 60 s)
+  useEffect(() => {
+    if (!incomingCall) return;
+    const t = setTimeout(() => stopRingingFor(incomingCall.sessionId), 65_000);
+    return () => clearTimeout(t);
+  }, [incomingCall, stopRingingFor]);
+
   // ── Incoming call listener — Supabase Realtime + DB Polling + BroadcastChannel (Cross-Device & Cross-Tab) ──
   useEffect(() => {
     // Allows receiving calls if logged in as doctor, in doctor role, admin, or Dr. Israel
@@ -630,6 +676,9 @@ export const App: React.FC = () => {
     ) => {
       // Prevent caller from ringing itself
       if (activeCallSessionId && activeCallSessionId === callSessionId) return;
+      // Already answered / declined / ended, or already ringing for this call
+      if (callSessionId && finishedCallSessionsRef.current.has(callSessionId)) return;
+      if (callSessionId && ringingSessionRef.current === callSessionId) return;
 
       const isTargetDrIsrael =
         targetDoc.id === 'doc_israel' ||
@@ -644,6 +693,7 @@ export const App: React.FC = () => {
         (loggedInDoctor.email && targetDoc.email && loggedInDoctor.email.toLowerCase() === targetDoc.email.toLowerCase());
 
       if (isForMe) {
+        ringingSessionRef.current = callSessionId || null;
         setIncomingCall({
           callerName: callerName || 'VitaNova Patient',
           clinician: targetDoc,
@@ -670,9 +720,8 @@ export const App: React.FC = () => {
         if (data.type === 'INCOMING_CALL') {
           const doc = uniqueDocMap.get(data.clinicianId) || DEFAULT_CLINICIANS[0];
           handleIncomingSignal(data.callerName, data.callType, doc, data.sessionId, data.patientDetails);
-        } else if (data.type === 'CALL_ENDED' || data.type === 'DECLINE') {
-          stopIncomingCallTone();
-          setIncomingCall(null);
+        } else if (data.type === 'CALL_ENDED' || data.type === 'DECLINE' || data.type === 'ANSWERED') {
+          stopRingingFor(data.sessionId);
         }
       };
     } catch (_) {}
@@ -684,9 +733,13 @@ export const App: React.FC = () => {
         if (signal.signalType === 'INCOMING_CALL') {
           const pDetails = (signal.payload as any)?.patientDetails;
           handleIncomingSignal(signal.callerName, signal.callType, doc, signal.sessionId, pDetails);
-        } else if (signal.signalType === 'DECLINE' || signal.signalType === 'HANGUP') {
-          stopIncomingCallTone();
-          setIncomingCall(null);
+        } else if (
+          signal.signalType === 'DECLINE' ||
+          signal.signalType === 'HANGUP' ||
+          signal.signalType === 'ANSWERED'
+        ) {
+          // ANSWERED = picked up on another of this doctor's devices
+          stopRingingFor(signal.sessionId);
         }
       });
       if (unsub) unsubscribers.push(unsub);
@@ -698,6 +751,19 @@ export const App: React.FC = () => {
       try {
         const targetIds = Array.from(uniqueDocMap.keys());
         const cutoff = new Date(Date.now() - 15000).toISOString();
+        // Calls that ended / were answered elsewhere (in case a realtime message was missed)
+        const { data: doneRows } = await supabase
+          .from('call_signals')
+          .select('session_id, payload')
+          .in('target_clinician_id', targetIds)
+          .in('signal_type', ['HANGUP', 'DECLINE', 'ANSWERED'])
+          .gt('created_at', new Date(Date.now() - 90000).toISOString())
+          .limit(20);
+        (doneRows || []).forEach((r: any) => {
+          const sid = r.session_id || r.payload?.sessionId;
+          if (sid && !finishedCallSessionsRef.current.has(sid)) stopRingingFor(sid);
+        });
+
         const { data, error } = await supabase
           .from('call_signals')
           .select('*')
@@ -722,14 +788,19 @@ export const App: React.FC = () => {
     }, 1500);
 
     return () => {
-      stopIncomingCallTone();
       clearInterval(ringPollInterval);
       if (bChan) {
         try { bChan.close(); } catch (_) {}
       }
       unsubscribers.forEach((u) => u());
     };
-  }, [isDoctorLoggedIn, currentRole, isAdmin, loggedInDoctor, clinicians, activeCallSessionId]);
+  }, [isDoctorLoggedIn, currentRole, isAdmin, loggedInDoctor, clinicians, activeCallSessionId, stopRingingFor]);
+
+  // Stop the ringtone if the doctor signs out / stops receiving calls
+  useEffect(() => {
+    const canReceive = isDoctorLoggedIn || currentRole === 'doctor' || isAdmin;
+    if (!canReceive) stopRingingFor(null);
+  }, [isDoctorLoggedIn, currentRole, isAdmin, stopRingingFor]);
 
   const handleUpdateClinicians = async (updated: HealthcareWorker[]) => {
     setClinicians(updated);
@@ -809,6 +880,7 @@ export const App: React.FC = () => {
       setActiveTab('consultation');
       localStorage.setItem('vitanova_doctor_logged_in', 'true');
       localStorage.setItem('vitanova_logged_in_doctor_id', clinician.id);
+      localStorage.setItem('vitanova_logged_in_doctor', JSON.stringify(clinician));
       return true;
     }
 
@@ -823,6 +895,7 @@ export const App: React.FC = () => {
     setCurrentRole('doctor');
     localStorage.setItem('vitanova_doctor_logged_in', 'true');
     localStorage.setItem('vitanova_logged_in_doctor_id', doctor.id);
+    localStorage.setItem('vitanova_logged_in_doctor', JSON.stringify(doctor));
     localStorage.setItem('vitanova_is_admin', String(adminFlag));
 
     setClinicians((prev) => {
@@ -854,6 +927,7 @@ export const App: React.FC = () => {
     setActiveTab('home');
     localStorage.removeItem('vitanova_doctor_logged_in');
     localStorage.removeItem('vitanova_logged_in_doctor_id');
+    localStorage.removeItem('vitanova_logged_in_doctor');
     localStorage.removeItem('vitanova_is_admin');
   };
 
@@ -984,7 +1058,13 @@ export const App: React.FC = () => {
 
     // Record Call in Local History, Supabase call_logs, & Doctor Customers
     try {
-      const callerId = isDoctorLoggedIn ? (loggedInDoctor?.id || 'doc_israel') : (patient?.id || 'pat_sarah_001');
+      // Patients who aren't signed in get a stable per-device id, so doctors can tell them apart
+      let guestId = localStorage.getItem('vitanova_guest_id');
+      if (!guestId) {
+        guestId = `pat_guest_${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem('vitanova_guest_id', guestId);
+      }
+      const callerId = isDoctorLoggedIn ? (loggedInDoctor?.id || 'doc_israel') : (patient?.id || guestId);
       const rawCalls = localStorage.getItem('vitanova_recent_calls');
       const existingCalls = rawCalls ? JSON.parse(rawCalls) : [];
       const newLog = {
@@ -1044,6 +1124,9 @@ export const App: React.FC = () => {
     setDirectChatTarget(clinician);
     setActiveTab('consultation');
   };
+
+  // Patients only see active (not deactivated) clinicians
+  const activeClinicians = clinicians.filter((c) => c.verified !== false);
 
   // Fallback guest profile so interface remains interactive before user signs in
   const guestPatient: PatientProfile = {
@@ -1152,7 +1235,7 @@ export const App: React.FC = () => {
             latestVitals={vitals}
             activeCarePlan={carePlan}
             upcomingHomeVisits={homeVisits}
-            clinicians={clinicians}
+            clinicians={activeClinicians}
             onNavigate={(tab) => setActiveTab(tab)}
             onOpenAddVitals={() => setActiveTab('vitals')}
             onStartCall={handleStartCall}
@@ -1194,7 +1277,7 @@ export const App: React.FC = () => {
         {/* Consultation, Direct In-App Inbox & Telehealth Calls */}
         {activeTab === 'consultation' && (
           <ConsultationView
-            clinicians={clinicians}
+            clinicians={activeClinicians}
             networkState={networkState}
             onQueueOfflineMessage={handleQueueOfflineConsultation}
             onInitiatePayment={handleInitiatePayment}
@@ -1221,7 +1304,7 @@ export const App: React.FC = () => {
             onRequestHomeCare={handleRequestHomeCare}
             onCompleteVisit={handleCompleteVisit}
             networkState={networkState}
-            clinicians={clinicians}
+            clinicians={activeClinicians}
             onOpenAdminChat={() => {
               const adminDoctor = clinicians.find((c) => c.id === 'doc_israel') || DEFAULT_CLINICIANS[0];
               handleOpenDirectChat(adminDoctor);
@@ -1356,56 +1439,40 @@ export const App: React.FC = () => {
 
       {/* ── INCOMING CALL — WhatsApp-style full overlay ── */}
       {incomingCall && (
-        <div className="fixed inset-0 z-[10001] bg-black/75 backdrop-blur-md flex items-center justify-center animate-in fade-in duration-200">
-          <div className="bg-slate-900 rounded-[2.5rem] p-8 w-[340px] mx-4 shadow-2xl border border-slate-700/50 text-center">
-            {/* Pulsing avatar */}
-            <div className="relative w-28 h-28 mx-auto mb-5">
-              <span className="absolute inset-0 rounded-full bg-emerald-500/25 animate-ping" />
-              <span className="absolute inset-1 rounded-full bg-emerald-500/15 animate-pulse" />
-              <img
-                src={incomingCall.clinician.avatar || '/ki_ezra_avatar.jpg'}
-                alt={incomingCall.callerName}
-                className="relative w-full h-full rounded-full object-cover border-4 border-emerald-500 shadow-xl"
-              />
-            </div>
-
-            {/* Call type badge */}
-            <p className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400 mb-1 flex items-center justify-center space-x-1">
-              {incomingCall.callType === 'video'
-                ? <><Video className="w-3.5 h-3.5" /><span>In-App Video Call</span></>
-                : <><Phone className="w-3.5 h-3.5" /><span>In-App Voice Call</span></>}
+        <div className="fixed inset-0 z-[10001] bg-gradient-to-b from-[#0b3b36] via-slate-900 to-black flex flex-col items-center justify-between text-center animate-in fade-in duration-200 pt-[max(env(safe-area-inset-top),3.5rem)] pb-[max(env(safe-area-inset-bottom),3rem)]">
+          <div className="w-full flex flex-col items-center">
+            {/* Caller name + call type (WhatsApp style) */}
+            <h2 className="text-3xl font-semibold text-white tracking-tight px-6 truncate max-w-full">
+              {incomingCall.callerName}
+            </h2>
+            <p className="text-sm text-white/70 mt-2 flex items-center gap-1.5">
+              {incomingCall.callType === 'video' ? <Video className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
+              <span>VitaNova {incomingCall.callType === 'video' ? 'video' : 'voice'} call</span>
             </p>
+          </div>
 
-            {/* Caller name */}
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">{incomingCall.callerName}</h2>
+          {/* Caller picture (initials) */}
+          <div className="relative w-36 h-36">
+            <span className="absolute inset-0 rounded-full bg-white/10 animate-ping [animation-duration:2s]" />
+            <div className="relative w-full h-full rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 flex items-center justify-center text-5xl font-bold text-white shadow-2xl">
+              {(incomingCall.callerName || 'P')
+                .replace(/^dr\.?\s+/i, '')
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase())
+                .join('') || 'P'}
+            </div>
+          </div>
 
-            {incomingCall.patientDetails?.complaint ? (
-              <div className="mt-3 p-3 bg-slate-800/90 rounded-2xl border border-slate-700/80 text-left space-y-1">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-teal-400 block">
-                  Patient Complaint
-                </span>
-                <p className="text-xs font-semibold text-white leading-snug">
-                  {incomingCall.patientDetails.complaint}
-                </p>
-                {(incomingCall.patientDetails.age || incomingCall.patientDetails.phone) && (
-                  <div className="flex items-center space-x-2 text-[10px] text-slate-400 pt-1 border-t border-slate-700/50">
-                    {incomingCall.patientDetails.age && <span>Age: {incomingCall.patientDetails.age} yrs</span>}
-                    {incomingCall.patientDetails.age && incomingCall.patientDetails.phone && <span>•</span>}
-                    {incomingCall.patientDetails.phone && <span>Tel: {incomingCall.patientDetails.phone}</span>}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 mt-0.5">VitaNova Patient Line</p>
-            )}
-
+          <div className="w-full">
             {/* Answer / Decline */}
-            <div className="flex items-center justify-center space-x-12 mt-10">
+            <div className="flex items-center justify-center gap-24">
               {/* Decline */}
               <div className="flex flex-col items-center space-y-2">
                 <button
                   onClick={() => {
-                    stopIncomingCallTone();
+                    stopRingingFor(incomingCall.sessionId);
                     sendCallSignal({
                       signalType: 'DECLINE',
                       fromRole: 'doctor',
@@ -1420,14 +1487,23 @@ export const App: React.FC = () => {
                 >
                   <PhoneOff className="w-7 h-7 text-white" />
                 </button>
-                <span className="text-xs text-slate-400 font-semibold">Decline</span>
+                <span className="text-sm text-white/80">Decline</span>
               </div>
 
               {/* Answer */}
               <div className="flex flex-col items-center space-y-2">
                 <button
                   onClick={() => {
-                    stopIncomingCallTone();
+                    stopRingingFor(incomingCall.sessionId);
+                    // Tell this doctor's other phones/tabs to stop ringing
+                    sendCallSignal({
+                      signalType: 'ANSWERED',
+                      fromRole: 'doctor',
+                      callerName: loggedInDoctor?.name || 'Doctor',
+                      targetClinicianId: incomingCall.clinician.id,
+                      callType: incomingCall.callType,
+                      sessionId: incomingCall.sessionId
+                    }).catch(() => {});
                     setActiveCallClinician(incomingCall.clinician);
                     setCallType(incomingCall.callType);
                     setActiveCallSessionId(incomingCall.sessionId || null);
@@ -1440,7 +1516,7 @@ export const App: React.FC = () => {
                 >
                   <Phone className="w-7 h-7 text-white" />
                 </button>
-                <span className="text-xs text-slate-400 font-semibold">Answer</span>
+                <span className="text-sm text-white/80">Accept</span>
               </div>
             </div>
           </div>

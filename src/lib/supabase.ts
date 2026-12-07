@@ -44,6 +44,42 @@ export const signUpDoctor = async (email: string, password: string) => {
   return { user: data.user, error: null };
 };
 
+/**
+ * Admin creates a login (email + password) for a doctor.
+ * Uses a separate, non-persisting client so the admin's own session is never replaced.
+ */
+export const createDoctorLogin = async (email: string, password: string): Promise<{ error: string | null }> => {
+  const cleanEmail = email.toLowerCase().trim();
+  if (!cleanEmail || !password) return { error: 'Email and password are required.' };
+  if (password.length < 6) return { error: 'The password must be at least 6 characters.' };
+  const isolated = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'vitanova_admin_create_doctor'
+    }
+  });
+  try {
+    const { data, error } = await isolated.auth.signUp({ email: cleanEmail, password });
+    if (error) {
+      if (/already/i.test(error.message)) {
+        return { error: 'This email already has a login. Use a different email, or keep the existing password.' };
+      }
+      return { error: error.message };
+    }
+    // Supabase hides "already registered" behind an empty identities list
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return { error: 'This email already has a login. Use a different email, or keep the existing password.' };
+    }
+    return { error: null };
+  } catch (err: any) {
+    return { error: err?.message || 'Could not reach the login server.' };
+  } finally {
+    isolated.auth.signOut().catch(() => {});
+  }
+};
+
 /** Sign in a doctor/nurse/admin via Supabase Auth */
 export const signInDoctor = async (email: string, password: string) => {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -74,13 +110,14 @@ export const onAuthChange = (callback: (user: any) => void) => {
 // CLINICIANS API — Admin manages the clinician registry
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Fetch all verified clinicians (public-facing, for patients) */
-export const fetchClinicians = async () => {
-  const { data, error } = await supabase
-    .from('clinicians')
-    .select('*')
-    .eq('verified', true)
-    .order('rating', { ascending: false });
+/**
+ * Fetch clinicians. By default only active ones (public-facing, for patients);
+ * pass includeInactive for the admin console. "verified = false" means deactivated.
+ */
+export const fetchClinicians = async (includeInactive = false) => {
+  let query = supabase.from('clinicians').select('*');
+  if (!includeInactive) query = query.eq('verified', true);
+  const { data, error } = await query.order('rating', { ascending: false });
 
   if (error) {
     console.error('[VitaNova] fetchClinicians error:', error.message);
@@ -253,6 +290,15 @@ export const upsertClinician = async (
   }
 
   return { data, error: null };
+};
+
+/** Activate or deactivate a clinician. Deactivated: hidden from patients and cannot sign in. */
+export const setClinicianActive = async (clinicianId: string, active: boolean) => {
+  const { error } = await supabase
+    .from('clinicians')
+    .update({ verified: active, available: active, updated_at: new Date().toISOString() })
+    .eq('id', clinicianId);
+  return { error: error ? error.message : null };
 };
 
 /** Delete a clinician from the registry */
@@ -1237,6 +1283,17 @@ export const fetchCallLogs = async (userId: string, limit = 50): Promise<CallLog
     .order('started_at', { ascending: false })
     .limit(limit);
 
+  if (error) return [];
+  return (data || []).map(mapDbRowToCallLog);
+};
+
+/** Every call in the clinic (admin console) */
+export const fetchAllCallLogs = async (limit = 500): Promise<CallLog[]> => {
+  const { data, error } = await supabase
+    .from('call_logs')
+    .select('*')
+    .order('started_at', { ascending: false })
+    .limit(limit);
   if (error) return [];
   return (data || []).map(mapDbRowToCallLog);
 };
