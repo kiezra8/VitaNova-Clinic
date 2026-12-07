@@ -6,15 +6,18 @@ type Props = React.ImgHTMLAttributes<HTMLImageElement> & {
   wrapperClassName?: string;
 };
 
+const POSITIONED = /(^|\s)(absolute|fixed)(\s|$)/;
+
 /**
  * Image that shows a soft grey placeholder until it has loaded and fades in,
  * and a neutral icon if the picture can't be loaded, so users never see a broken image.
  */
 export const SmartImage: React.FC<Props> = ({ wrapperClassName, className, onLoad, onError, alt, ...rest }) => {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const position = POSITIONED.test(wrapperClassName || '') ? '' : 'relative';
 
   return (
-    <div className={`relative overflow-hidden bg-slate-100 ${wrapperClassName || ''}`}>
+    <div className={`${position} overflow-hidden bg-slate-100 ${wrapperClassName || ''}`}>
       {state === 'loading' && <div className="absolute inset-0 animate-pulse bg-slate-200/70" />}
       {state === 'error' ? (
         <div className="absolute inset-0 flex items-center justify-center text-slate-300">

@@ -196,6 +196,8 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
               style={{ objectPosition: slide.focus }}
             />
 
+            {/* Dark fade behind the words so they are easy to read on any picture */}
+            <div className="absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none" />
             <div className="absolute bottom-0 left-0 right-0 p-5 max-w-7xl mx-auto sm:px-6 lg:px-8">
               <h2 className="text-lg sm:text-2xl font-extrabold text-white leading-snug [text-shadow:0_1px_3px_rgba(0,0,0,0.75),0_2px_12px_rgba(0,0,0,0.5)]">
                 {slide.label}
@@ -226,20 +228,20 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center space-x-2">
-            <h2 className="text-base font-extrabold text-slate-900 tracking-tight">Our Services</h2>
+            <h2 className="text-lg font-extrabold text-emerald-700 tracking-tight">Our Services</h2>
           </div>
         </div>
 
         <div className="max-w-4xl space-y-3">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-3 sm:gap-x-4">
+        <div className="grid grid-cols-4 gap-2 sm:gap-3 max-w-2xl">
           {clinicServices.map((svc) => (
             <button
               key={svc.id}
               onClick={() => onNavigate(svc.tab)}
-              className="group text-left active:scale-[0.97] transition-transform duration-150"
+              className="group flex flex-col items-stretch justify-start gap-1.5 p-1.5 sm:p-2 rounded-2xl bg-white border border-emerald-500 shadow-md shadow-emerald-900/10 hover:shadow-lg hover:border-emerald-600 active:scale-[0.97] transition-all duration-150"
               title={svc.title}
             >
-              <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-emerald-500 shadow-sm group-hover:shadow-lg group-hover:border-emerald-600 transition-all duration-300">
+              <div className="relative w-full shrink-0 aspect-square rounded-xl overflow-hidden">
                 <SmartImage
                   src={svc.image}
                   alt={svc.title}
@@ -247,7 +249,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               </div>
-              <p className="mt-1.5 px-0.5 text-[13px] sm:text-sm font-extrabold text-slate-900 leading-tight">
+              <p className="text-[11px] sm:text-xs font-bold text-slate-900 leading-tight text-center min-h-[3.75em] flex items-center justify-center">
                 {svc.title}
               </p>
             </button>
