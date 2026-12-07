@@ -1,398 +1,411 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   MapPin,
-  Navigation as NavIcon,
+  LocateFixed,
   Phone,
   Clock,
   MessageSquare,
   Plus,
   Trash2,
-  Edit2,
+  Pencil,
   X,
   CheckCircle2,
   AlertCircle,
-  ExternalLink,
+  Navigation,
   Search,
-  Building2
+  Camera
 } from 'lucide-react';
 import {
   NearbyClinic,
   fetchNearbyClinics,
+  getCachedClinics,
   upsertNearbyClinic,
-  deleteNearbyClinic,
-  DEFAULT_NEARBY_CLINICS
+  deleteNearbyClinic
 } from '../../lib/supabase';
+import { ClinicMap, MapPoint } from './ClinicMap';
+import { SmartImage } from '../ui/SmartImage';
 
 interface NearbyClinicsViewProps {
   isAdmin?: boolean;
   onOpenAdminChat?: (clinicName: string) => void;
 }
 
-// Haversine formula to compute distance in km
-function computeDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Earth's radius in km
+const DEFAULT_CLINIC_PHOTO =
+  'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80';
+const NEAREST_COUNT = 3;
+
+const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+  const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c * 10) / 10;
-}
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
 
-export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
-  isAdmin = false,
-  onOpenAdminChat
-}) => {
-  const [clinics, setClinics] = useState<NearbyClinic[]>(DEFAULT_NEARBY_CLINICS);
-  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`);
+
+type Coords = { lat: number; lng: number; accuracy?: number };
+
+export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = false, onOpenAdminChat }) => {
+  const [clinics, setClinics] = useState<NearbyClinic[]>(getCachedClinics);
+  const [user, setUser] = useState<Coords | null>(null);
+  const [placeName, setPlaceName] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-  const [isLocating, setIsLocating] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  // Admin Modal State
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [editingClinic, setEditingClinic] = useState<NearbyClinic | null>(null);
-  const [clinicName, setClinicName] = useState('');
-  const [clinicAddress, setClinicAddress] = useState('');
-  const [clinicCity, setClinicCity] = useState('Kampala');
-  const [clinicLat, setClinicLat] = useState('0.3204');
-  const [clinicLng, setClinicLng] = useState('32.5788');
-  const [clinicPhone, setClinicPhone] = useState('+256 ');
-  const [clinicHours, setClinicHours] = useState('24 Hours');
-  const [clinicImageUrl, setClinicImageUrl] = useState('');
-  const [clinicImageFile, setClinicImageFile] = useState<File | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  // Admin form
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<NearbyClinic | null>(null);
+  const [fName, setFName] = useState('');
+  const [fAddress, setFAddress] = useState('');
+  const [fCity, setFCity] = useState('');
+  const [fPhone, setFPhone] = useState('');
+  const [fHours, setFHours] = useState('');
+  const [fPin, setFPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [fPhoto, setFPhoto] = useState('');
+  const [fPhotoFile, setFPhotoFile] = useState<File | null>(null);
+  const [fPreview, setFPreview] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
 
-  // Load clinics from Supabase / cache
+  const flash = (kind: 'ok' | 'error', text: string) => {
+    setNotice({ kind, text });
+    setTimeout(() => setNotice(null), kind === 'error' ? 6000 : 3000);
+  };
+
   useEffect(() => {
-    let alive = true;
-    fetchNearbyClinics().then((data) => {
-      if (alive && data.length > 0) {
-        setClinics(data);
-      }
-    });
-    return () => {
-      alive = false;
-    };
+    fetchNearbyClinics().then(setClinics);
   }, []);
 
-  // Request GPS position
-  const requestLocation = (silent = false) => {
-    if (!navigator.geolocation) {
-      if (!silent) setGeoError('Location is not available on this device.');
-      return;
+  useEffect(() => {
+    if (!fPhotoFile) return setFPreview(null);
+    const url = URL.createObjectURL(fPhotoFile);
+    setFPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [fPhotoFile]);
+
+  // Name of the area the person is in (e.g. "Ntinda, Kampala")
+  const lookupPlace = useCallback(async (lat: number, lng: number) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&lat=${lat}&lon=${lng}`,
+        { headers: { Accept: 'application/json' } }
+      );
+      if (!res.ok) return;
+      const a = (await res.json())?.address || {};
+      const area = a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.road;
+      const city = a.city || a.town || a.county || a.state;
+      setPlaceName([area, city].filter((x, i, arr) => x && arr.indexOf(x) === i).join(', ') || null);
+    } catch {
+      /* the map still shows the location */
     }
-    setIsLocating(true);
-    setGeoError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserCoords({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude
-        });
-        setIsLocating(false);
-      },
-      (err) => {
-        if (!silent) setGeoError('Location is off. Turn it on to see the closest clinics first.');
-        setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  }, []);
+
+  const locate = useCallback(
+    (silent = false) => {
+      if (!navigator.geolocation) {
+        if (!silent) setGeoError('Location is not available on this device.');
+        return;
+      }
+      setLocating(true);
+      setGeoError(null);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const c = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+          setUser(c);
+          setLocating(false);
+          lookupPlace(c.lat, c.lng);
+        },
+        () => {
+          setLocating(false);
+          if (!silent) setGeoError('Location is off. Allow location for this site to see the clinics closest to you.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+      );
+    },
+    [lookupPlace]
+  );
+
+  useEffect(() => {
+    locate(true);
+  }, [locate]);
+
+  const withDistance = useMemo(() => {
+    const list = clinics.map((c) => ({
+      ...c,
+      distanceKm: user ? distanceKm(user.lat, user.lng, c.latitude, c.longitude) : undefined
+    }));
+    if (user) list.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+    return list;
+  }, [clinics, user]);
+
+  const nearestIds = useMemo(
+    () => new Set(user ? withDistance.slice(0, NEAREST_COUNT).map((c) => c.id) : []),
+    [withDistance, user]
+  );
+
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return withDistance;
+    return withDistance.filter((c) => [c.name, c.address, c.city || ''].some((v) => v.toLowerCase().includes(q)));
+  }, [withDistance, search]);
+
+  const points: MapPoint[] = useMemo(
+    () =>
+      clinics
+        .filter((c) => Number.isFinite(c.latitude) && Number.isFinite(c.longitude))
+        .map((c) => ({ id: c.id, lat: c.latitude, lng: c.longitude, label: c.name, highlight: nearestIds.has(c.id) })),
+    [clinics, nearestIds]
+  );
+
+  const scrollToClinic = useCallback((id: string) => {
+    setFocusId(id);
+    cardRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => setFocusId(null), 2000);
+  }, []);
+
+  // ── Admin ────────────────────────────────────────────────────────────
+  const openForm = (c?: NearbyClinic) => {
+    setEditing(c || null);
+    setFName(c?.name || '');
+    setFAddress(c?.address || '');
+    setFCity(c?.city || 'Kampala');
+    setFPhone(c?.phone || '+256 ');
+    setFHours(c?.operatingHours || '24 hours');
+    setFPin(c ? { lat: c.latitude, lng: c.longitude } : user ? { lat: user.lat, lng: user.lng } : null);
+    setFPhoto(c?.imageUrl || '');
+    setFPhotoFile(null);
+    setFormOpen(true);
+  };
+
+  const useMyLocationForPin = () => {
+    if (user) return setFPin({ lat: user.lat, lng: user.lng });
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => setFPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => flash('error', 'Could not get your location. Tap the map to place the clinic instead.'),
+      { enableHighAccuracy: true, timeout: 15000 }
     );
   };
 
-  // Try fetching GPS on component mount
-  useEffect(() => {
-    requestLocation(true);
-  }, []);
-
-  // Sort and filter clinics by proximity
-  const sortedClinics = useMemo(() => {
-    const list = clinics.map((c) => {
-      if (userCoords) {
-        return {
-          ...c,
-          distanceKm: computeDistanceKm(userCoords.lat, userCoords.lng, c.latitude, c.longitude)
-        };
-      }
-      return c;
-    });
-
-    if (userCoords) {
-      list.sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
-    }
-
-    if (!searchQuery.trim()) return list;
-
-    const q = searchQuery.toLowerCase();
-    return list.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.address.toLowerCase().includes(q) ||
-        (c.city && c.city.toLowerCase().includes(q))
-    );
-  }, [clinics, userCoords, searchQuery]);
-
-  // Open add/edit modal
-  const handleOpenAdd = (clinicToEdit?: NearbyClinic) => {
-    if (clinicToEdit) {
-      setEditingClinic(clinicToEdit);
-      setClinicName(clinicToEdit.name);
-      setClinicAddress(clinicToEdit.address);
-      setClinicCity(clinicToEdit.city || 'Kampala');
-      setClinicLat(String(clinicToEdit.latitude));
-      setClinicLng(String(clinicToEdit.longitude));
-      setClinicPhone(clinicToEdit.phone || '');
-      setClinicHours(clinicToEdit.operatingHours || '24 Hours');
-      setClinicImageUrl(clinicToEdit.imageUrl);
-      setClinicImageFile(null);
-    } else {
-      setEditingClinic(null);
-      setClinicName('');
-      setClinicAddress('');
-      setClinicCity('Kampala');
-      setClinicLat(userCoords ? String(userCoords.lat) : '0.3204');
-      setClinicLng(userCoords ? String(userCoords.lng) : '32.5788');
-      setClinicPhone('+256 ');
-      setClinicHours('24 Hours');
-      setClinicImageUrl('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80');
-      setClinicImageFile(null);
-    }
-    setShowAddModal(true);
-  };
-
-  const handleSaveClinic = async (e: React.FormEvent) => {
+  const saveClinic = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clinicName.trim() || !clinicAddress.trim()) return;
-
-    setIsSaving(true);
-    const newClinic: NearbyClinic = {
-      id: editingClinic ? editingClinic.id : `clinic_${Date.now()}`,
-      name: clinicName.trim(),
-      address: clinicAddress.trim(),
-      city: clinicCity.trim(),
-      latitude: parseFloat(clinicLat) || 0.3204,
-      longitude: parseFloat(clinicLng) || 32.5788,
-      imageUrl: clinicImageUrl || 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80',
-      phone: clinicPhone.trim(),
-      operatingHours: clinicHours.trim()
-    };
-
-    const saved = await upsertNearbyClinic(newClinic, clinicImageFile);
+    if (!fName.trim() || !fAddress.trim()) return flash('error', 'Name and address are needed.');
+    if (!fPin) return flash('error', 'Tap the map to place the clinic, or use your location.');
+    setSaving(true);
+    const { clinic, error } = await upsertNearbyClinic(
+      {
+        id: editing?.id || `clinic_${Date.now().toString(36)}`,
+        name: fName.trim(),
+        address: fAddress.trim(),
+        city: fCity.trim(),
+        latitude: fPin.lat,
+        longitude: fPin.lng,
+        imageUrl: fPhoto || DEFAULT_CLINIC_PHOTO,
+        phone: fPhone.trim(),
+        operatingHours: fHours.trim(),
+        services: editing?.services || []
+      },
+      fPhotoFile
+    );
+    setSaving(false);
+    if (error) return flash('error', `Could not save: ${error}`);
     setClinics((prev) => {
-      const idx = prev.findIndex((c) => c.id === saved.id);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = saved;
-        return copy;
-      }
-      return [saved, ...prev];
+      const i = prev.findIndex((c) => c.id === clinic.id);
+      return i >= 0 ? prev.map((c) => (c.id === clinic.id ? clinic : c)) : [clinic, ...prev];
     });
-
-    setIsSaving(false);
-    setShowAddModal(false);
-    setSaveNotice(`Clinic "${saved.name}" saved successfully.`);
-    setTimeout(() => setSaveNotice(null), 3000);
+    setFormOpen(false);
+    flash('ok', editing ? 'Clinic updated' : 'Clinic added');
   };
 
-  const handleDeleteClinic = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to remove ${name}?`)) return;
-    await deleteNearbyClinic(id);
-    setClinics((prev) => prev.filter((c) => c.id !== id));
+  const removeClinic = async (c: NearbyClinic) => {
+    if (!window.confirm(`Remove ${c.name}?`)) return;
+    const error = await deleteNearbyClinic(c.id);
+    if (error) return flash('error', `Could not remove: ${error}`);
+    setClinics((prev) => prev.filter((x) => x.id !== c.id));
+    flash('ok', 'Clinic removed');
   };
+
+  const input =
+    'w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40';
 
   return (
-    <div className="space-y-6 pb-28 text-slate-900 bg-white min-h-screen">
-      {/* ── HEADER ── */}
-      <div>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-bold text-slate-900">Nearby Clinics</h1>
-
-          <div className="flex items-center gap-2">
-            {/* GPS Status Button */}
-            <button
-              onClick={() => requestLocation()}
-              disabled={isLocating}
-              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors border ${
-                userCoords
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              <NavIcon className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
-              <span>
-                {isLocating
-                  ? 'Locating...'
-                  : userCoords
-                  ? 'Near me'
-                  : 'Use my location'}
-              </span>
-            </button>
-
-            {/* Admin Add Clinic Button */}
-            {isAdmin && (
-              <button
-                onClick={() => handleOpenAdd()}
-                className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Clinic</span>
-              </button>
-            )}
-          </div>
+    <div className="space-y-4 pb-28 text-slate-900">
+      {notice && (
+        <div
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-[1200] px-4 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 shadow-lg text-white ${
+            notice.kind === 'ok' ? 'bg-emerald-600' : 'bg-rose-600'
+          }`}
+        >
+          {notice.kind === 'ok' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+          {notice.text}
         </div>
+      )}
 
-        {/* Search bar */}
-        <div className="mt-3 relative">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search clinic name or area..."
-            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-teal-500 font-medium"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {geoError && (
-          <div className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 p-2.5 rounded-xl flex items-center space-x-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-            <span>{geoError}</span>
-          </div>
-        )}
-
-        {saveNotice && (
-          <div className="mt-3 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span>{saveNotice}</span>
-          </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold">Nearby Clinics</h1>
+        {isAdmin && (
+          <button
+            onClick={() => openForm()}
+            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            Add clinic
+          </button>
         )}
       </div>
 
-      {/* ── CLINICS GRID ── */}
-      {sortedClinics.length === 0 ? (
-        <div className="text-center py-16 bg-slate-50 rounded-3xl border border-slate-200 p-8 space-y-2">
-          <Building2 className="w-8 h-8 text-slate-500 mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800">No clinics found</h3>
-          <p className="text-xs text-slate-500">Try a different search or clear your filter.</p>
+      {/* Map: you + VitaNova clinics */}
+      <div className="relative">
+        <ClinicMap
+          user={user}
+          points={points}
+          onPointClick={scrollToClinic}
+          className="w-full h-64 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 z-0"
+        />
+        <button
+          onClick={() => locate()}
+          className="absolute bottom-3 right-3 z-[500] w-11 h-11 rounded-full bg-white shadow-md border border-slate-200 flex items-center justify-center text-blue-600"
+          title="Show my location"
+        >
+          <LocateFixed className={`w-5 h-5 ${locating ? 'animate-pulse' : ''}`} />
+        </button>
+      </div>
+
+      {/* Where you are */}
+      {user ? (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="w-3 h-3 rounded-full bg-blue-600 ring-4 ring-blue-100 shrink-0" />
+          <span className="text-slate-700">
+            You are in <span className="font-semibold text-slate-900">{placeName || 'your current area'}</span>
+          </span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sortedClinics.map((clinic) => {
-            const mapDirectionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`;
+        <button
+          onClick={() => locate()}
+          disabled={locating}
+          className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center gap-2"
+        >
+          <LocateFixed className="w-5 h-5" />
+          {locating ? 'Finding you…' : 'Show my location'}
+        </button>
+      )}
+      {geoError && (
+        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">{geoError}</p>
+      )}
 
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search clinic or area"
+          className="w-full bg-slate-100 rounded-xl pl-10 pr-9 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+        />
+        {search && (
+          <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <h2 className="font-semibold">{user ? 'Closest VitaNova clinics' : 'VitaNova clinics'}</h2>
+
+      {shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-slate-500">No clinics found.</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {shown.map((c) => {
+            const nearest = nearestIds.has(c.id);
+            const directions = user
+              ? `https://www.google.com/maps/dir/?api=1&origin=${user.lat},${user.lng}&destination=${c.latitude},${c.longitude}`
+              : `https://www.google.com/maps/dir/?api=1&destination=${c.latitude},${c.longitude}`;
             return (
               <div
-                key={clinic.id}
-                className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-teal-500/40 transition-all overflow-hidden flex flex-col justify-between"
+                key={c.id}
+                ref={(el) => {
+                  cardRefs.current[c.id] = el;
+                }}
+                className={`rounded-2xl border overflow-hidden bg-white transition-shadow ${
+                  focusId === c.id ? 'border-teal-500 shadow-lg' : 'border-emerald-500/60'
+                }`}
               >
-                {/* Photo & Distance Badge */}
-                <div className="relative w-full aspect-[16/9] bg-slate-100 overflow-hidden">
-                  <img
-                    src={clinic.imageUrl || 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80'}
-                    alt={clinic.name}
-                    className="w-full h-full object-cover"
+                <div className="relative">
+                  <SmartImage
+                    src={c.imageUrl || DEFAULT_CLINIC_PHOTO}
+                    alt={c.name}
                     loading="lazy"
+                    wrapperClassName="w-full aspect-[16/9]"
+                    className="absolute inset-0 w-full h-full object-cover"
                   />
-                  <div className="absolute top-2.5 left-2.5">
-                    {clinic.distanceKm !== undefined ? (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white backdrop-blur-sm text-teal-700 border border-teal-500/30 flex items-center space-x-1">
+                  <div className="absolute top-2.5 left-2.5 flex gap-1.5">
+                    {c.distanceKm !== undefined && (
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/95 text-slate-800 shadow-sm flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-teal-600" />
-                        <span>{clinic.distanceKm} km away</span>
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white backdrop-blur-sm text-slate-600 border border-slate-200">
-                        {clinic.city || 'Uganda'}
+                        {fmtKm(c.distanceKm)}
                       </span>
                     )}
+                    {nearest && (
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white shadow-sm">Near you</span>
+                    )}
                   </div>
-
                   {isAdmin && (
-                    <div className="absolute top-2.5 right-2.5 flex items-center space-x-1.5">
-                      <button
-                        onClick={() => handleOpenAdd(clinic)}
-                        className="p-1.5 rounded-lg bg-black/60 text-white hover:bg-black/85 backdrop-blur-sm"
-                        title="Edit Clinic"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
+                    <div className="absolute top-2.5 right-2.5 flex gap-1.5">
+                      <button onClick={() => openForm(c)} className="p-2 rounded-full bg-white/95 text-slate-700 shadow-sm" title="Edit">
+                        <Pencil className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => handleDeleteClinic(clinic.id, clinic.name)}
-                        className="p-1.5 rounded-lg bg-rose-600/80 text-white hover:bg-rose-700 backdrop-blur-sm"
-                        title="Delete Clinic"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
+                      <button onClick={() => removeClinic(c)} className="p-2 rounded-full bg-white/95 text-rose-600 shadow-sm" title="Remove">
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   )}
                 </div>
 
-                {/* Details */}
-                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                  <div className="space-y-1.5">
-                    <h3 className="text-base font-bold text-slate-900 leading-snug">
-                      {clinic.name}
-                    </h3>
-                    <p className="text-xs text-slate-600 flex items-start space-x-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
-                      <span>{clinic.address}</span>
+                <div className="p-4 space-y-2">
+                  <h3 className="font-bold leading-snug">{c.name}</h3>
+                  <p className="text-sm text-slate-600 flex items-start gap-1.5">
+                    <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    {[c.address, c.city].filter(Boolean).join(', ')}
+                  </p>
+                  {c.operatingHours && (
+                    <p className="text-sm text-slate-600 flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-slate-400" />
+                      {c.operatingHours}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-500">
-                      {clinic.operatingHours && (
-                        <span className="flex items-center space-x-1">
-                          <Clock className="w-3 h-3 text-teal-600" />
-                          <span>{clinic.operatingHours}</span>
-                        </span>
-                      )}
-                      {clinic.phone && (
-                        <a
-                          href={`tel:${clinic.phone}`}
-                          className="flex items-center space-x-1 text-slate-700 hover:text-teal-600 font-medium"
-                        >
-                          <Phone className="w-3 h-3 text-emerald-600" />
-                          <span>{clinic.phone}</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
-                    {/* Text Clinic (Routes to Admin) */}
-                    <button
-                      onClick={() => {
-                        if (onOpenAdminChat) {
-                          onOpenAdminChat(clinic.name);
-                        }
-                      }}
-                      className="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center justify-center space-x-1.5 transition-colors shadow-sm"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Text Clinic</span>
-                    </button>
-
-                    {/* Directions via Google Maps */}
+                  )}
+                  <div className="grid grid-cols-3 gap-2 pt-2">
                     <a
-                      href={mapDirectionsUrl}
+                      href={directions}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center space-x-1 transition-colors border border-slate-200"
-                      title="Get directions on Google Maps"
+                      className="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center justify-center gap-1"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <Navigation className="w-4 h-4" />
+                      Go
                     </a>
+                    {c.phone ? (
+                      <a
+                        href={`tel:${c.phone.replace(/\s+/g, '')}`}
+                        className="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold flex items-center justify-center gap-1"
+                      >
+                        <Phone className="w-4 h-4" />
+                        Call
+                      </a>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      onClick={() => onOpenAdminChat?.(c.name)}
+                      className="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold flex items-center justify-center gap-1"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      Text
+                    </button>
                   </div>
                 </div>
               </div>
@@ -401,162 +414,83 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({
         </div>
       )}
 
-      {/* ── ADMIN ADD / EDIT MODAL ── */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
-          <div className="bg-white rounded-3xl w-full max-w-lg p-6 border border-slate-200 shadow-2xl space-y-4 my-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">
-                {editingClinic ? 'Edit Clinic' : 'Add Nearby Clinic'}
-              </h3>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-full text-slate-500 hover:text-slate-600"
-              >
-                <X className="w-4 h-4" />
+      {/* Admin: add / edit clinic */}
+      {formOpen && (
+        <div
+          className="fixed inset-0 z-[1100] bg-slate-900/40 flex items-end sm:items-center justify-center"
+          onClick={() => !saving && setFormOpen(false)}
+        >
+          <form
+            onSubmit={saveClinic}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] overflow-y-auto p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold">{editing ? 'Edit clinic' : 'Add clinic'}</h3>
+              <button type="button" onClick={() => setFormOpen(false)} className="p-1.5 rounded-full hover:bg-slate-100">
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveClinic} className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Clinic / Medical Center Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clinicName}
-                  onChange={(e) => setClinicName(e.target.value)}
-                  placeholder="e.g. VitaNova Central Clinic"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Physical Address / Street *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clinicAddress}
-                  onChange={(e) => setClinicAddress(e.target.value)}
-                  placeholder="e.g. Plot 14 Lumumba Avenue, Nakasero"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">City / Town</label>
-                  <input
-                    type="text"
-                    value={clinicCity}
-                    onChange={(e) => setClinicCity(e.target.value)}
-                    placeholder="Kampala"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Operating Hours</label>
-                  <input
-                    type="text"
-                    value={clinicHours}
-                    onChange={(e) => setClinicHours(e.target.value)}
-                    placeholder="24 Hours or 8am-8pm"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Coordinates with current GPS button */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Latitude</label>
-                  <input
-                    type="text"
-                    value={clinicLat}
-                    onChange={(e) => setClinicLat(e.target.value)}
-                    placeholder="0.3204"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Longitude</label>
-                  <input
-                    type="text"
-                    value={clinicLng}
-                    onChange={(e) => setClinicLng(e.target.value)}
-                    placeholder="32.5788"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium font-mono"
-                  />
-                </div>
-              </div>
-
-              {userCoords && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setClinicLat(String(userCoords.lat));
-                    setClinicLng(String(userCoords.lng));
-                  }}
-                  className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 flex items-center space-x-1"
-                >
-                  <NavIcon className="w-3 h-3" />
-                  <span>Use My Current GPS Position ({userCoords.lat.toFixed(4)}, {userCoords.lng.toFixed(4)})</span>
-                </button>
+            <button
+              type="button"
+              onClick={() => photoInput.current?.click()}
+              className="relative w-full aspect-[16/7] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200"
+            >
+              {(fPreview || fPhoto) && (
+                <img src={fPreview || fPhoto} alt="" className="absolute inset-0 w-full h-full object-cover" />
               )}
+              <span className="absolute inset-0 bg-black/30 flex items-center justify-center gap-2 text-white font-semibold text-sm">
+                <Camera className="w-5 h-5" />
+                {fPreview || fPhoto ? 'Change photo' : 'Add photo'}
+              </span>
+            </button>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f && f.size > 8 * 1024 * 1024) return flash('error', 'Photo is too big (max 8 MB).');
+                if (f) setFPhotoFile(f);
+              }}
+            />
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Phone Number</label>
-                <input
-                  type="text"
-                  value={clinicPhone}
-                  onChange={(e) => setClinicPhone(e.target.value)}
-                  placeholder="+256 700 000 000"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
-                />
-              </div>
+            <input value={fName} onChange={(e) => setFName(e.target.value)} placeholder="Clinic name" className={input} required />
+            <input value={fAddress} onChange={(e) => setFAddress(e.target.value)} placeholder="Street / building" className={input} required />
+            <div className="grid grid-cols-2 gap-2">
+              <input value={fCity} onChange={(e) => setFCity(e.target.value)} placeholder="Town" className={input} />
+              <input value={fHours} onChange={(e) => setFHours(e.target.value)} placeholder="Open hours" className={input} />
+            </div>
+            <input value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder="Phone" type="tel" className={input} />
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Clinic Photo URL</label>
-                <input
-                  type="url"
-                  value={clinicImageUrl}
-                  onChange={(e) => setClinicImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Or Upload Photo</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setClinicImageFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100"
-                />
-              </div>
-
-              <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
-                >
-                  {isSaving ? 'Saving...' : 'Save Clinic'}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">Location {fPin ? '' : '(tap the map)'}</span>
+                <button type="button" onClick={useMyLocationForPin} className="text-sm font-semibold text-blue-600 flex items-center gap-1">
+                  <LocateFixed className="w-4 h-4" />
+                  Use my location
                 </button>
               </div>
-            </form>
-          </div>
+              <ClinicMap
+                user={null}
+                points={[]}
+                picked={fPin}
+                onPick={(lat, lng) => setFPin({ lat, lng })}
+                className="w-full h-56 rounded-2xl overflow-hidden border border-slate-200 z-0"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold"
+            >
+              {saving ? 'Saving…' : editing ? 'Save' : 'Add clinic'}
+            </button>
+          </form>
         </div>
       )}
     </div>

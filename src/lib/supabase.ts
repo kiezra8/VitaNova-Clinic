@@ -1544,121 +1544,78 @@ export const DEFAULT_NEARBY_CLINICS: NearbyClinic[] = [
   }
 ];
 
-/** Fetch all clinics from remote or local storage cache */
-export const fetchNearbyClinics = async (): Promise<NearbyClinic[]> => {
-  let cached: NearbyClinic[] = [];
-  try {
-    const raw = localStorage.getItem('vitanova_nearby_clinics');
-    if (raw) cached = JSON.parse(raw);
-  } catch (_) {}
+// Clinics are stored as one JSON file in Supabase Storage (site/clinics.json) so the
+// admin's changes reach every device without needing an extra database table.
+const CLINICS_BUCKET = 'vitanova-assets';
+const CLINICS_PATH = 'site/clinics.json';
+const CLINICS_CACHE = 'vitanova_nearby_clinics';
 
+const readClinicCache = (): NearbyClinic[] | null => {
   try {
-    const { data, error } = await supabase
-      .from('nearby_clinics')
-      .select('*')
-      .order('name', { ascending: true });
-
-    if (!error && data && data.length > 0) {
-      const mapped: NearbyClinic[] = data.map((d: any) => ({
-        id: d.id,
-        name: d.name,
-        address: d.address || '',
-        city: d.city || '',
-        latitude: parseFloat(d.latitude || '0'),
-        longitude: parseFloat(d.longitude || '0'),
-        imageUrl: d.image_url || 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80',
-        phone: d.phone || '',
-        operatingHours: d.operating_hours || 'Open Daily',
-        services: Array.isArray(d.services) ? d.services : (typeof d.services === 'string' ? d.services.split(',').map((s: string) => s.trim()) : [])
-      }));
-      localStorage.setItem('vitanova_nearby_clinics', JSON.stringify(mapped));
-      return mapped;
-    }
-  } catch (_) {}
-
-  if (cached.length > 0) return cached;
-  try {
-    localStorage.setItem('vitanova_nearby_clinics', JSON.stringify(DEFAULT_NEARBY_CLINICS));
-  } catch (_) {}
-  return DEFAULT_NEARBY_CLINICS;
+    const raw = localStorage.getItem(CLINICS_CACHE);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 };
 
-/** Create or update a clinic in remote and local storage (Admin only) */
+/** Clinics shown right away (last saved list, or the built-in list) */
+export const getCachedClinics = (): NearbyClinic[] => readClinicCache() || DEFAULT_NEARBY_CLINICS;
+
+/** Latest clinic list from Supabase */
+export const fetchNearbyClinics = async (): Promise<NearbyClinic[]> => {
+  try {
+    const { data } = supabase.storage.from(CLINICS_BUCKET).getPublicUrl(CLINICS_PATH);
+    const res = await fetch(`${data.publicUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const list = (await res.json()) as NearbyClinic[];
+      if (Array.isArray(list)) {
+        localStorage.setItem(CLINICS_CACHE, JSON.stringify(list));
+        return list;
+      }
+    }
+  } catch {
+    /* offline or never saved */
+  }
+  return getCachedClinics();
+};
+
+const saveClinicList = async (list: NearbyClinic[]): Promise<string | null> => {
+  const clean = list.map(({ distanceKm, ...c }) => c);
+  const blob = new Blob([JSON.stringify(clean)], { type: 'application/json' });
+  const { error } = await supabase.storage
+    .from(CLINICS_BUCKET)
+    .upload(CLINICS_PATH, blob, { upsert: true, contentType: 'application/json', cacheControl: '0' });
+  if (error) return error.message;
+  localStorage.setItem(CLINICS_CACHE, JSON.stringify(clean));
+  return null;
+};
+
+/** Add or update a clinic (admin) */
 export const upsertNearbyClinic = async (
   clinic: NearbyClinic,
   imageFile?: File | null
-): Promise<NearbyClinic> => {
-  let photoUrl = clinic.imageUrl;
-
+): Promise<{ clinic: NearbyClinic; error: string | null }> => {
+  let imageUrl = clinic.imageUrl;
   if (imageFile) {
-    try {
-      const ext = imageFile.name.split('.').pop() || 'jpg';
-      const path = `clinics/${clinic.id}_${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from('vitanova-assets')
-        .upload(path, imageFile, { upsert: true });
-
-      if (!upErr) {
-        const { data: pubData } = supabase.storage
-          .from('vitanova-assets')
-          .getPublicUrl(path);
-        if (pubData?.publicUrl) {
-          photoUrl = pubData.publicUrl;
-        }
-      }
-    } catch (_) {}
+    const ext = (imageFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = `clinics/${clinic.id}_${Date.now()}.${ext}`;
+    const { error } = await supabase.storage
+      .from(CLINICS_BUCKET)
+      .upload(path, imageFile, { contentType: imageFile.type || 'image/jpeg' });
+    if (error) return { clinic, error: `Photo upload failed: ${error.message}` };
+    imageUrl = supabase.storage.from(CLINICS_BUCKET).getPublicUrl(path).data.publicUrl;
   }
-
-  const updatedClinic: NearbyClinic = {
-    ...clinic,
-    imageUrl: photoUrl
-  };
-
-  // Local storage update
-  try {
-    const raw = localStorage.getItem('vitanova_nearby_clinics');
-    const list: NearbyClinic[] = raw ? JSON.parse(raw) : [...DEFAULT_NEARBY_CLINICS];
-    const idx = list.findIndex(c => c.id === updatedClinic.id);
-    if (idx >= 0) {
-      list[idx] = updatedClinic;
-    } else {
-      list.unshift(updatedClinic);
-    }
-    localStorage.setItem('vitanova_nearby_clinics', JSON.stringify(list));
-  } catch (_) {}
-
-  // Supabase update
-  try {
-    await supabase.from('nearby_clinics').upsert({
-      id: updatedClinic.id,
-      name: updatedClinic.name,
-      address: updatedClinic.address,
-      city: updatedClinic.city || '',
-      latitude: updatedClinic.latitude,
-      longitude: updatedClinic.longitude,
-      image_url: updatedClinic.imageUrl,
-      phone: updatedClinic.phone || '',
-      operating_hours: updatedClinic.operatingHours || 'Open Daily',
-      services: updatedClinic.services || [],
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'id' });
-  } catch (_) {}
-
-  return updatedClinic;
+  const saved: NearbyClinic = { ...clinic, imageUrl };
+  const current = await fetchNearbyClinics();
+  const idx = current.findIndex((c) => c.id === saved.id);
+  const next = idx >= 0 ? current.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...current];
+  const error = await saveClinicList(next);
+  return { clinic: saved, error };
 };
 
-/** Delete a clinic from remote and local storage (Admin only) */
-export const deleteNearbyClinic = async (clinicId: string): Promise<void> => {
-  try {
-    const raw = localStorage.getItem('vitanova_nearby_clinics');
-    if (raw) {
-      const list: NearbyClinic[] = JSON.parse(raw);
-      const filtered = list.filter(c => c.id !== clinicId);
-      localStorage.setItem('vitanova_nearby_clinics', JSON.stringify(filtered));
-    }
-  } catch (_) {}
-
-  try {
-    await supabase.from('nearby_clinics').delete().eq('id', clinicId);
-  } catch (_) {}
+/** Remove a clinic (admin) */
+export const deleteNearbyClinic = async (clinicId: string): Promise<string | null> => {
+  const current = await fetchNearbyClinics();
+  return saveClinicList(current.filter((c) => c.id !== clinicId));
 };

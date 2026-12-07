@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SmartImage } from '../ui/SmartImage';
 import {
   HeartPulse,
   MapPin,
@@ -127,10 +128,12 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
               >
                 {/* Profile Image */}
                 <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shadow-inner group">
-                  <img
+                  <SmartImage
                     src={worker.avatar}
                     alt={worker.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                    wrapperClassName="absolute inset-0"
+                    className="w-full h-full object-cover"
                   />
 
                   {/* Profession Badge */}

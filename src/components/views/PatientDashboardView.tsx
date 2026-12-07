@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { SmartImage } from '../ui/SmartImage';
 import { fetchHomeContent, getCachedHomeContent } from '../../lib/homeContent';
 import { canCall } from '../../lib/staff';
 import {
@@ -239,11 +240,11 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
               title={svc.title}
             >
               <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-emerald-500 shadow-sm group-hover:shadow-lg group-hover:border-emerald-600 transition-all duration-300">
-                <img
+                <SmartImage
                   src={svc.image}
                   alt={svc.title}
-                  loading="lazy"
-                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  wrapperClassName="absolute inset-0"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               </div>
               <p className="mt-1.5 px-0.5 text-[13px] sm:text-sm font-extrabold text-slate-900 leading-tight">
@@ -300,10 +301,12 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
             >
               {/* Worker Image */}
               <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shadow-inner">
-                <img
+                <SmartImage
                   src={worker.avatar}
                   alt={worker.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  loading="lazy"
+                  wrapperClassName="absolute inset-0"
+                  className="w-full h-full object-cover"
                 />
                 <div className="absolute top-2.5 right-2.5 z-10">
                   <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white backdrop-blur-sm text-teal-700 border border-teal-500/30 shadow-md">
