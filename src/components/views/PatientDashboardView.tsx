@@ -197,8 +197,8 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
             />
 
             {/* Dark fade behind the words so they are easy to read on any picture */}
-            <div className="absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none" />
-            <div className="absolute bottom-0 left-0 right-0 p-5 max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <div className="absolute inset-0 bg-gradient-to-tr from-black/75 via-black/20 to-transparent pointer-events-none" />
+            <div className="absolute bottom-0 left-0 pl-4 pr-16 pb-4 sm:pl-8 sm:pb-6 text-left max-w-[85%] sm:max-w-xl">
               <h2 className="text-lg sm:text-2xl font-extrabold text-white leading-snug [text-shadow:0_1px_3px_rgba(0,0,0,0.75),0_2px_12px_rgba(0,0,0,0.5)]">
                 {slide.label}
               </h2>
