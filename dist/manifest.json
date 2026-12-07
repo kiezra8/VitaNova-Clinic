@@ -4,24 +4,28 @@
   "description": "Offline-first digital healthcare app. Manage medical records, record vitals, access home care, and consult clinicians.",
   "icons": [
     {
-      "src": "/favicon.jpeg",
-      "type": "image/jpeg",
+      "src": "/icon-192.png",
+      "type": "image/png",
       "sizes": "192x192",
       "purpose": "any maskable"
     },
     {
-      "src": "/favicon.jpeg",
-      "type": "image/jpeg",
+      "src": "/icon-512.png",
+      "type": "image/png",
       "sizes": "512x512",
       "purpose": "any maskable"
     }
   ],
   "start_url": "/",
-  "background_color": "#0F172A",
-  "theme_color": "#0D9488",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "display": "standalone",
   "orientation": "portrait",
-  "categories": ["medical", "health", "lifestyle"],
+  "categories": [
+    "medical",
+    "health",
+    "lifestyle"
+  ],
   "shortcuts": [
     {
       "name": "Record Vitals",
