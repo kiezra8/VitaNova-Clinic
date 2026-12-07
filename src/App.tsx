@@ -1093,6 +1093,18 @@ export const App: React.FC = () => {
         onSelectTab={(tab) => setActiveTab(tab)}
         pendingSyncCount={syncInfo.pendingCount}
         isAdmin={isAdmin}
+        isDoctorLoggedIn={isDoctorLoggedIn}
+        loggedInDoctorName={loggedInDoctor?.name}
+        isPatientLoggedIn={isPatientLoggedIn}
+        currentPatientName={patient?.fullName}
+        onOpenAuthModal={(role = 'patient', action = 'signin') => {
+          setAuthModalRole(role);
+          setAuthModalAction(action);
+          setAuthModalCallPrompt(null);
+          setAuthModalOpen(true);
+        }}
+        onDoctorLogout={handleDoctorLogout}
+        onPatientLogout={handlePatientLogout}
       />
 
       {/* Main Content Area */}

@@ -11,8 +11,7 @@ import {
   MapPin,
   Sparkles,
   Shield,
-  Mic,
-  Siren
+  Mic
 } from 'lucide-react';
 import { PatientProfile, VitalRecord, CarePlan, HomeCareRequest, HealthcareWorker } from '../../types';
 import { NavTab } from '../layout/Navigation';
@@ -318,21 +317,6 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
         </div>
 
         <div className="max-w-4xl space-y-3">
-        {/* Emergency — small red button, centred above the categories */}
-        <div className="flex justify-center">
-          <button
-            onClick={() => onNavigate('emergency')}
-            className="group"
-            title="Emergency"
-          >
-            <span className="relative flex items-center justify-center gap-2 px-6 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-red-700 text-white border-4 border-white shadow-lg shadow-red-600/40 group-hover:scale-105 group-active:scale-95 transition-transform">
-              <span className="absolute inset-0 rounded-2xl ring-4 ring-red-500/30 animate-ping [animation-duration:2.4s]" />
-              <Siren className="relative w-5 h-5" />
-              <span className="relative text-xs font-black uppercase tracking-wide">Emergency</span>
-            </span>
-          </button>
-        </div>
-
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-3 sm:gap-x-4">
           {clinicServices.map((svc) => (
             <button
