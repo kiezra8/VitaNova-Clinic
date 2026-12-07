@@ -3,21 +3,16 @@ import {
   Home,
   UserCheck,
   FileText,
-  Activity,
-  HeartPulse,
-  BookOpen,
-  MessageSquare,
-  Shield,
   Watch,
   Building2,
-  Zap,
   Menu,
   X,
   ChevronRight,
-  PhoneCall,
   User,
   LogOut,
-  Stethoscope
+  Stethoscope,
+  UserPlus,
+  Trash2
 } from 'lucide-react';
 
 export type NavTab =
@@ -51,6 +46,7 @@ interface NavigationProps {
   onOpenAuthModal?: (role?: 'patient' | 'doctor', action?: 'signin' | 'signup') => void;
   onDoctorLogout?: () => void;
   onPatientLogout?: () => void;
+  onPatientDeleteAccount?: () => void | Promise<void>;
 }
 
 const mainTabs: { id: NavTab; label: string; icon: any }[] = [
@@ -71,45 +67,29 @@ export const Navigation: React.FC<NavigationProps> = ({
   currentPatientName,
   onOpenAuthModal,
   onDoctorLogout,
-  onPatientLogout
+  onPatientLogout,
+  onPatientDeleteAccount
 }) => {
   const [isMoreOpen, setIsMoreOpen] = useState<boolean>(false);
+  const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
 
   const handleTabClick = (tab: NavTab) => {
     onSelectTab(tab);
     setIsMoreOpen(false);
   };
 
-  const openAuth = (role: 'patient' | 'doctor') => {
+  const openAuth = (role: 'patient' | 'doctor', action: 'signin' | 'signup' = 'signin') => {
     setIsMoreOpen(false);
-    onOpenAuthModal?.(role, 'signin');
+    onOpenAuthModal?.(role, action);
+  };
+
+  const closeMore = () => {
+    setIsMoreOpen(false);
+    setConfirmDelete(false);
   };
 
   const mainIds = mainTabs.map((t) => t.id);
   const isMoreActive = !mainIds.includes(activeTab);
-
-  const allServicesList: { id: NavTab; label: string; desc: string; icon: any; badge?: string }[] = [
-    ...(isAdmin
-      ? [
-          {
-            id: 'admin' as NavTab,
-            label: 'Admin Staff Console',
-            desc: 'Edit staff details, fees & upload gallery photos',
-            icon: Shield,
-            badge: 'Admin'
-          }
-        ]
-      : []),
-    { id: 'homecare', label: 'Home Care', desc: 'Nurses, midwives & physios home visits', icon: HeartPulse },
-    { id: 'chronic', label: 'Care Plan', desc: 'Chronic disease tracking & authored plans', icon: Shield },
-    { id: 'vitals', label: 'Vitals & Charts', desc: 'Blood pressure, glucose & pulse logs', icon: Activity },
-    { id: 'records', label: 'Medical Records', desc: 'Clinical notes & prescriptions', icon: FileText },
-    { id: 'education', label: 'Articles', desc: 'Medical guides & health articles', icon: BookOpen },
-    { id: 'fitness', label: 'Fitness Hub', desc: 'Workouts, BMI & weight tracking', icon: Zap },
-    { id: 'whatsapp', label: 'WhatsApp Reminders', desc: 'Direct medicine & follow-up alerts', icon: MessageSquare },
-    { id: 'landing', label: 'Website', desc: 'Public portal & branches', icon: Building2 },
-    { id: 'emergency', label: 'Emergency 999', desc: 'Ambulance dispatch & urgent care', icon: PhoneCall, badge: '999' }
-  ];
 
   return (
     <>
@@ -189,7 +169,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {isMoreOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 flex flex-col justify-end md:flex-row md:justify-end"
-          onClick={() => setIsMoreOpen(false)}
+          onClick={closeMore}
         >
           <div
             className="bg-white rounded-t-3xl md:rounded-none md:rounded-l-3xl max-h-[85vh] md:max-h-none md:h-full md:w-[400px] flex flex-col shadow-2xl animate-in slide-in-from-bottom md:slide-in-from-right duration-300"
@@ -202,7 +182,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 <h3 className="text-base font-extrabold text-slate-900">More</h3>
               </div>
               <button
-                onClick={() => setIsMoreOpen(false)}
+                onClick={closeMore}
                 className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200"
                 aria-label="Close"
               >
@@ -259,80 +239,90 @@ export const Navigation: React.FC<NavigationProps> = ({
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <button
-                    onClick={() => openAuth('patient')}
+                    onClick={() => openAuth('patient', 'signin')}
                     className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold"
                   >
                     <User className="w-4 h-4" />
                     Sign In
                   </button>
                   <button
-                    onClick={() => openAuth('doctor')}
+                    onClick={() => openAuth('patient', 'signup')}
                     className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold border border-slate-200"
                   >
-                    <Stethoscope className="w-4 h-4" />
-                    Doctors
+                    <UserPlus className="w-4 h-4" />
+                    Sign Up
                   </button>
                 </div>
               )}
 
               <div className="pt-2" />
 
-              {allServicesList.map((svc) => {
-                const Icon = svc.icon;
-                const isSelected = activeTab === svc.id;
-                const isAdminItem = svc.id === 'admin';
-                const isEmergencyItem = svc.id === 'emergency';
+              {/* Medical Records */}
+              <button
+                onClick={() => {
+                  handleTabClick('records');
+                  setConfirmDelete(false);
+                }}
+                className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
+                  activeTab === 'records'
+                    ? 'bg-teal-50 border-teal-300'
+                    : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-sm font-bold text-slate-900">Medical Records</span>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">Clinical notes & prescriptions</p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
+              </button>
 
-                return (
-                  <button
-                    key={svc.id}
-                    onClick={() => handleTabClick(svc.id)}
-                    className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
-                      isSelected
-                        ? isAdminItem
-                          ? 'bg-amber-50 border-amber-300 text-slate-900'
-                          : 'bg-teal-50 border-teal-300 text-slate-900'
-                        : isAdminItem
-                        ? 'bg-amber-50/60 border-amber-200 text-slate-900 hover:bg-amber-50'
-                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-900'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                          isAdminItem
-                            ? 'bg-amber-100 text-amber-700'
-                            : isEmergencyItem
-                            ? 'bg-red-50 text-red-600'
-                            : isSelected
-                            ? 'bg-teal-100 text-teal-700'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
+              {/* Delete account (signed-in patients) */}
+              {isPatientLoggedIn && !isDoctorLoggedIn && onPatientDeleteAccount && (
+                confirmDelete ? (
+                  <div className="p-3 rounded-2xl border border-red-200 bg-red-50 space-y-2.5">
+                    <p className="text-sm font-bold text-red-700">Delete your account?</p>
+                    <p className="text-[12px] text-red-700/90">
+                      Your profile, vitals, medical records, care plans and home visits will be permanently
+                      deleted from this device. This cannot be undone.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        onClick={() => setConfirmDelete(false)}
+                        className="py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold"
                       >
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold truncate">{svc.label}</span>
-                          {svc.badge && (
-                            <span
-                              className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md border ${
-                                isEmergencyItem
-                                  ? 'bg-red-50 text-red-600 border-red-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
-                              }`}
-                            >
-                              {svc.badge}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{svc.desc}</p>
-                      </div>
+                        Cancel
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await onPatientDeleteAccount();
+                          closeMore();
+                        }}
+                        className="py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold"
+                      >
+                        Delete
+                      </button>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDelete(true)}
+                    className="w-full p-3 rounded-2xl border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 text-left flex items-center gap-3 transition-all"
+                  >
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-red-50 text-red-600">
+                      <Trash2 className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-sm font-bold text-red-600">Delete Account</span>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">Permanently remove your account</p>
+                    </div>
                   </button>
-                );
-              })}
+                )
+              )}
 
               {pendingSyncCount > 0 && (
                 <p className="text-[11px] text-amber-700 text-center pt-2">

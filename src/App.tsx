@@ -881,6 +881,31 @@ export const App: React.FC = () => {
     localStorage.removeItem('vitanova_current_patient_id');
   };
 
+  // Permanently delete the signed-in patient's account and their records on this device
+  const handlePatientDeleteAccount = async () => {
+    const id = currentPatientId;
+    if (!id) return;
+    try {
+      await db.transaction(
+        'rw',
+        [db.patients, db.vitals, db.medicalRecords, db.carePlans, db.homeVisits],
+        async () => {
+          await db.vitals.where('patientId').equals(id).delete();
+          await db.medicalRecords.where('patientId').equals(id).delete();
+          await db.carePlans.where('patientId').equals(id).delete();
+          await db.homeVisits.where('patientId').equals(id).delete();
+          await db.patients.delete(id);
+        }
+      );
+    } catch (err) {
+      console.error('[VitaNova] Account deletion failed', err);
+      alert('Could not delete the account. Please try again.');
+      return;
+    }
+    handlePatientLogout();
+    setActiveTab('home');
+  };
+
   // Stable End Call Callback
   const handleEndCall = useCallback(() => {
     setActiveCallClinician(null);
@@ -1105,6 +1130,7 @@ export const App: React.FC = () => {
         }}
         onDoctorLogout={handleDoctorLogout}
         onPatientLogout={handlePatientLogout}
+        onPatientDeleteAccount={handlePatientDeleteAccount}
       />
 
       {/* Main Content Area */}
