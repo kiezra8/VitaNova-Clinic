@@ -103,28 +103,24 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     {
       id: 'consultation',
       title: 'Call Doctor',
-      subtitle: 'Video or voice, 24/7',
       image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'consultation' as NavTab
     },
     {
       id: 'homecare',
       title: 'Bedside Nurses & Nannies',
-      subtitle: 'Care at your bedside',
       image: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'homecare' as NavTab
     },
     {
       id: 'family',
       title: 'Nearby Clinics',
-      subtitle: 'Find care near you',
       image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'family' as NavTab
     },
     {
       id: 'watch',
       title: 'Care Watch',
-      subtitle: 'Monitor your health',
       image: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'watch' as NavTab
     }
@@ -321,46 +317,44 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-[1fr_1fr_auto_1fr_1fr] md:gap-x-4 md:items-start">
-          {clinicServices.map((svc, i) => (
+        <div className="max-w-4xl space-y-3">
+        {/* Emergency — small red button, centred above the categories */}
+        <div className="flex justify-center">
+          <button
+            onClick={() => onNavigate('emergency')}
+            className="group"
+            title="Emergency"
+          >
+            <span className="relative flex items-center justify-center gap-2 px-6 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-red-700 text-white border-4 border-white shadow-lg shadow-red-600/40 group-hover:scale-105 group-active:scale-95 transition-transform">
+              <span className="absolute inset-0 rounded-2xl ring-4 ring-red-500/30 animate-ping [animation-duration:2.4s]" />
+              <Siren className="relative w-5 h-5" />
+              <span className="relative text-xs font-black uppercase tracking-wide">Emergency</span>
+            </span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-3 sm:gap-x-4">
+          {clinicServices.map((svc) => (
             <button
               key={svc.id}
               onClick={() => onNavigate(svc.tab)}
-              className={`group text-left active:scale-[0.97] transition-transform duration-150 ${
-                i < 2 ? 'order-1' : 'order-3'
-              }`}
+              className="group text-left active:scale-[0.97] transition-transform duration-150"
               title={svc.title}
             >
-              <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-slate-200 shadow-sm group-hover:shadow-lg group-hover:border-teal-400 transition-all duration-300">
+              <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200 shadow-sm group-hover:shadow-lg group-hover:border-teal-400 transition-all duration-300">
                 <img
                   src={svc.image}
                   alt={svc.title}
                   loading="lazy"
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 to-transparent" />
               </div>
-              <p className="mt-2 px-0.5 text-sm sm:text-[15px] font-extrabold text-slate-900 leading-tight">
+              <p className="mt-1.5 px-0.5 text-[13px] sm:text-sm font-extrabold text-slate-900 leading-tight">
                 {svc.title}
-              </p>
-              <p className="px-0.5 text-[11px] sm:text-xs font-medium text-slate-500 leading-snug">
-                {svc.subtitle}
               </p>
             </button>
           ))}
-
-          {/* Emergency — small red card in the middle (own row on phones, between the cards on wide screens) */}
-          <button
-            onClick={() => onNavigate('emergency')}
-            className="group order-2 col-span-2 justify-self-center md:col-span-1 md:self-center md:-mt-8"
-            title="Emergency"
-          >
-            <span className="relative flex items-center justify-center gap-2 px-6 h-12 rounded-2xl md:flex-col md:gap-1 md:px-0 md:w-[84px] md:h-[84px] bg-gradient-to-br from-rose-500 to-red-700 text-white border-4 border-white shadow-xl shadow-red-600/40 group-hover:scale-105 group-active:scale-95 transition-transform">
-              <span className="absolute inset-0 rounded-2xl ring-4 ring-red-500/40 animate-ping [animation-duration:2.4s]" />
-              <Siren className="relative w-5 h-5 md:w-7 md:h-7" />
-              <span className="relative text-xs md:text-[11px] font-black uppercase tracking-wide">Emergency</span>
-            </span>
-          </button>
+        </div>
         </div>
       </div>
 
