@@ -233,15 +233,15 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
         </div>
 
         <div className="max-w-4xl space-y-3">
-        <div className="grid grid-cols-4 gap-2 sm:gap-3 max-w-2xl">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-3 sm:gap-x-4">
           {clinicServices.map((svc) => (
             <button
               key={svc.id}
               onClick={() => onNavigate(svc.tab)}
-              className="group flex flex-col items-stretch justify-start gap-1.5 p-1.5 sm:p-2 rounded-2xl bg-white border border-emerald-500 shadow-md shadow-emerald-900/10 hover:shadow-lg hover:border-emerald-600 active:scale-[0.97] transition-all duration-150"
+              className="group text-left active:scale-[0.97] transition-transform duration-150"
               title={svc.title}
             >
-              <div className="relative w-full shrink-0 aspect-square rounded-xl overflow-hidden">
+              <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-emerald-500 shadow-sm group-hover:shadow-lg group-hover:border-emerald-600 transition-all duration-300">
                 <SmartImage
                   src={svc.image}
                   alt={svc.title}
@@ -249,7 +249,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               </div>
-              <p className="text-[11px] sm:text-xs font-bold text-slate-900 leading-tight text-center min-h-[3.75em] flex items-center justify-center">
+              <p className="mt-1.5 px-0.5 text-[13px] sm:text-sm font-extrabold text-slate-900 leading-tight">
                 {svc.title}
               </p>
             </button>
