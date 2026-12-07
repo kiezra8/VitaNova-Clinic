@@ -1,24 +1,35 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<html lang="en" class="h-full bg-white text-slate-900">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#FFFFFF" />
-    <meta name="description" content="VitaNova - Offline-first digital healthcare Progressive Web App. Manage records, vitals, home care, and consult clinicians." />
+    <meta name="description" content="VitaNova Clinic: call a doctor, find nearby clinics, book home care and keep your health records." />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>VitaNova</title>
     <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+    <link rel="preconnect" href="https://skthogttabcvfvhqujra.supabase.co" crossorigin>
+    <link rel="preload" as="image" href="/logo-emblem.png">
+    <style>
+      #vn-splash{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .3s}
+      #vn-splash img{width:96px;height:96px;-o-object-fit:contain;object-fit:contain}
+      #vn-splash .bar{width:120px;height:4px;border-radius:4px;background:#e2e8f0;overflow:hidden}
+      #vn-splash .bar i{display:block;width:40%;height:100%;background:#0d9488;border-radius:4px;animation:vnload 1s ease-in-out infinite}
+      @keyframes vnload{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-jJ-FrHq3.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BqSW84o7.css">
+    <script type="module" crossorigin src="/assets/index-yV8cTvL2.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-8DvTdwpV.css">
   </head>
   <body class="h-full antialiased font-sans selection:bg-teal-500 selection:text-white overflow-x-hidden">
-    <div id="root" class="h-full"></div>
+    <div id="vn-splash"><img src="/logo-emblem.png" alt="VitaNova"><div class="bar"><i></i></div></div>
+    <div id="root" class="h-full"></div>
     <script>
       // Register Service Worker for PWA
       if ('serviceWorker' in navigator) {

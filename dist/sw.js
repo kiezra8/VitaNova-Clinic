@@ -1,11 +1,14 @@
-// VitaNova Clinic Service Worker v1.0.0
-const CACHE_NAME = 'vitanova-app-shell-v1';
+// VitaNova Clinic Service Worker v2
+const CACHE_NAME = 'vitanova-app-shell-v2';
+const IMAGE_CACHE = 'vitanova-images-v1';
+const IMAGE_HOSTS = ['images.unsplash.com', 'skthogttabcvfvhqujra.supabase.co', 'i.pinimg.com'];
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/logo-emblem.png',
   '/favicon.svg'
 ];
 
@@ -28,7 +31,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key !== CACHE_NAME && key !== IMAGE_CACHE) {
             console.log('[VitaNova SW] Removing old cache:', key);
             return caches.delete(key);
           }
@@ -39,63 +42,67 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch Strategy:
-// 1. Never cache sensitive API calls (/api/*) in HTTP cache - they belong in secure IndexedDB.
-// 2. Cache-first for static assets (js, css, images, fonts).
-// 3. Network-first with offline HTML fallback for navigation.
+// Fetch strategy
+// - Pages: network first, cached index.html when offline.
+// - Our own JS/CSS/images: cache first.
+// - Photos from Unsplash / Supabase Storage: served from cache instantly, refreshed in the background.
+// - Everything else (API calls, maps, JSON settings): not touched.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Exclude API requests from SW cache (managed securely by Dexie.js)
-  if (url.pathname.startsWith('/api/')) {
-    return;
-  }
-
-  // Navigation requests: Network first, fall back to cached index.html
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
         const cachedIndex = await cache.match('/index.html');
-        return cachedIndex || new Response('Offline - VitaNova Clinic', {
-          headers: { 'Content-Type': 'text/html' }
-        });
+        return cachedIndex || new Response('Offline - VitaNova Clinic', { headers: { 'Content-Type': 'text/html' } });
       })
     );
     return;
   }
 
-  // Static assets: Cache-first with network fallback
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(request).then((networkResponse) => {
-        // Cache valid same-origin assets
-        if (
-          networkResponse &&
-          networkResponse.status === 200 &&
-          networkResponse.type === 'basic' &&
-          (url.pathname.endsWith('.js') ||
-           url.pathname.endsWith('.css') ||
-           url.pathname.endsWith('.svg') ||
-           url.pathname.endsWith('.png') ||
-           url.pathname.endsWith('.woff2'))
-        ) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseToCache);
-          });
-        }
-        return networkResponse;
-      }).catch(() => {
-        // Silent offline fallback for non-critical assets
-        return null;
-      });
-    })
-  );
+  const isPhoto =
+    request.destination === 'image' &&
+    IMAGE_HOSTS.includes(url.hostname) &&
+    (url.hostname !== 'skthogttabcvfvhqujra.supabase.co' || url.pathname.startsWith('/storage/'));
+
+  if (isPhoto) {
+    event.respondWith(
+      caches.open(IMAGE_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        const network = fetch(request)
+          .then((res) => {
+            if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+            return res;
+          })
+          .catch(() => cached || Response.error());
+        return cached || network;
+      })
+    );
+    return;
+  }
+
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  if (/\.(js|css|svg|png|jpg|jpeg|webp|ico|woff2)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request)
+            .then((res) => {
+              if (res && res.status === 200 && res.type === 'basic') {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+              }
+              return res;
+            })
+            .catch(() => Response.error())
+      )
+    );
+  }
 });
 
 // Background Sync Event (when supported by browser)
