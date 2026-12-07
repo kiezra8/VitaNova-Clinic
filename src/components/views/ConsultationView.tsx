@@ -33,7 +33,8 @@ import {
   UserCheck,
   MapPin,
   Sparkles,
-  Lock
+  Lock,
+  CalendarPlus
 } from 'lucide-react';
 import { HealthcareWorker, HomeCareRequest } from '../../types';
 import {
@@ -64,6 +65,7 @@ interface ConsultationViewProps {
   onRequestHomeCare?: (req: Omit<HomeCareRequest, 'id' | 'syncStatus'>) => Promise<void>;
   directChatClinician?: HealthcareWorker | null;
   defaultTab?: 'directory' | 'chats' | 'calls';
+  onBook?: (worker: HealthcareWorker) => void;
 }
 
 const formatMessageTime = (dateStr: string) => {
@@ -99,16 +101,17 @@ interface ChatItem {
   lastText: string;
   at: string;
   unread: number;
+  missed?: boolean;
   worker?: HealthcareWorker;
 }
 
-const listTime = (iso: string) => {
+const listTime = (iso: string, yesterday: string) => {
   const d = new Date(iso);
   const now = new Date();
   if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  if (d.toDateString() === y.toDateString()) return yesterday;
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 };
 
@@ -141,7 +144,8 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
   currentUserRole = 'patient',
   onRequestHomeCare,
   directChatClinician = null,
-  defaultTab = 'directory'
+  defaultTab = 'directory',
+  onBook
 }) => {
   const { t } = useLang();
   const [viewTab, setViewTab] = useState<ViewTab>(directChatClinician ? 'chats' : defaultTab);
@@ -248,16 +252,17 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
     let cancelled = false;
     const load = async () => {
       const map = new Map<string, ChatItem>();
-      const upsert = (id: string, name: string | undefined, text: string, at: string, unread = 0) => {
+      const upsert = (id: string, name: string | undefined, text: string, at: string, unread = 0, missed = false) => {
         if (!id || id === currentUserId) return;
         const cur = map.get(id);
         const goodName = (n?: string) => !!n && n !== 'Patient';
         if (!cur) {
-          map.set(id, { id, name: name || 'Patient', lastText: text, at, unread });
+          map.set(id, { id, name: name || 'Patient', lastText: text, at, unread, missed });
           return;
         }
         if (new Date(at).getTime() > new Date(cur.at).getTime()) {
           cur.lastText = text;
+          cur.missed = missed;
           cur.at = at;
         }
         if (!goodName(cur.name) && goodName(name)) cur.name = name!;
@@ -271,17 +276,21 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
       for (const c of convs) {
         const m = c.lastMessage;
         const theirName = m.senderId !== currentUserId ? m.senderName : undefined;
-        const text = m.messageType === 'voice' ? 'Voice message' : m.content;
-        upsert(c.otherPartyId, theirName, (m.senderId === currentUserId ? 'You: ' : '') + text, m.createdAt, c.unreadCount);
+        const text = m.messageType === 'voice' ? t('cd.voiceMessage') : m.content;
+        upsert(c.otherPartyId, theirName, (m.senderId === currentUserId ? `${t('cd.you')}: ` : '') + text, m.createdAt, c.unreadCount);
       }
       for (const cl of calls) {
         const outgoing = cl.callerId === currentUserId;
         const otherId = outgoing ? cl.calleeId : cl.callerId;
         const otherName = outgoing ? cl.calleeName : cl.callerName;
         const missed = cl.status === 'missed' || cl.status === 'declined';
-        const kind = cl.callType === 'audio' ? 'voice' : 'video';
-        const label = missed ? `Missed ${kind} call` : `${outgoing ? 'Outgoing' : 'Incoming'} ${kind} call`;
-        upsert(otherId, otherName, label, cl.startedAt);
+        const voice = cl.callType === 'audio';
+        const label = missed
+          ? t(voice ? 'cd.missedVoice' : 'cd.missedVideo')
+          : outgoing
+          ? t(voice ? 'cd.outgoingVoice' : 'cd.outgoingVideo')
+          : t(voice ? 'cd.incomingVoice' : 'cd.incomingVideo');
+        upsert(otherId, otherName, label, cl.startedAt, 0, missed);
       }
 
       const list = Array.from(map.values()).map((it) => {
@@ -297,7 +306,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [currentUserId, clinicians, selectedClinician]);
+  }, [currentUserId, clinicians, selectedClinician, t]);
 
   // Handle scroll to detect if user scrolled up
   const handleChatScroll = () => {
@@ -393,7 +402,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
       recordingTimerRef.current = setInterval(() => setRecordingSeconds((s) => s + 1), 1000);
     } catch (err) {
       console.warn('[VitaNova] Mic access denied:', err);
-      alert('Microphone access is required to record a voice note.');
+      alert(t('cd.micNeeded'));
     }
   };
 
@@ -546,11 +555,11 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-[15px] font-semibold text-slate-900 truncate">{item.name}</span>
           <span className={`text-[11px] shrink-0 ${item.unread > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-400'}`}>
-            {listTime(item.at)}
+            {listTime(item.at, t('cd.yesterday'))}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 mt-0.5">
-          <p className={`text-[13px] truncate ${/^Missed/.test(item.lastText) ? 'text-rose-600' : 'text-slate-500'}`}>
+          <p className={`text-[13px] truncate ${item.missed ? 'text-rose-600' : 'text-slate-500'}`}>
             {item.lastText}
           </p>
           {item.unread > 0 && (
@@ -618,7 +627,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                       <button
                         onClick={() => setSelectedClinician(doc)}
                         className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-teal-700 flex items-center justify-center"
-                        title={`Message ${doc.name}`}
+                        title={t('act.text')}
                       >
                         <MessageSquare className="w-[18px] h-[18px]" />
                       </button>
@@ -626,18 +635,28 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                       <button
                         onClick={() => handleStartCall(doc, 'audio')}
                         className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-teal-700 flex items-center justify-center"
-                        title={`Voice call ${doc.name}`}
+                        title={t('act.voice')}
                       >
                         <Phone className="w-[18px] h-[18px]" />
                       </button>
                       <button
                         onClick={() => handleStartCall(doc, 'video')}
                         className="w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-700 text-white flex items-center justify-center"
-                        title={`Video call ${doc.name}`}
+                        title={t('act.video')}
                       >
                         <Video className="w-[18px] h-[18px]" />
                       </button>
                       </>)}
+                      {onBook && (
+                        <button
+                          onClick={() => onBook(doc)}
+                          className="w-10 h-10 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center"
+                          title={t('ap.book')}
+                          aria-label={t('ap.book')}
+                        >
+                          <CalendarPlus className="w-[18px] h-[18px]" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -683,14 +702,14 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                     <button
                       onClick={() => handleStartCall(selectedClinician, 'video')}
                       className="p-2 rounded-xl bg-teal-500/10 hover:bg-teal-500 text-teal-700 hover:text-slate-950 transition-colors"
-                      title="Video Call"
+                      title={t('act.video')}
                     >
                       <Video className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleStartCall(selectedClinician, 'audio')}
                       className="p-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
-                      title="Audio Call"
+                      title={t('act.voice')}
                     >
                       <Phone className="w-4 h-4 text-teal-600" />
                     </button>
@@ -719,7 +738,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                               <div className="space-y-1.5 py-1 min-w-[200px] sm:min-w-[240px]">
                                 <div className="flex items-center space-x-2 text-[11px] font-bold opacity-90">
                                   <span>🎤</span>
-                                  <span>Voice Note</span>
+                                  <span>{t('cd.voiceMessage')}</span>
                                 </div>
                                 <audio
                                   controls
@@ -740,7 +759,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                   ) : (
                     <div className="flex flex-col items-center justify-center py-20 text-slate-500 text-center">
                       <MessageSquare className="w-10 h-10 mb-2 opacity-30 text-teal-600" />
-                      <p className="text-xs text-slate-500">No messages yet</p>
+                      <p className="text-xs text-slate-500">{t('cd.noMessages')}</p>
                     </div>
                   )}
                   <div ref={messagesEndRef} />
@@ -753,7 +772,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                     <div className="flex items-center justify-between bg-rose-500/10 border border-rose-500/30 rounded-2xl p-2.5 animate-pulse">
                       <div className="flex items-center space-x-2.5 text-rose-600 font-bold text-xs pl-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                        <span>Recording Voice Note...</span>
+                        <span>{t('cd.recording')}</span>
                         <span className="font-mono text-slate-900 text-xs">
                           0:{recordingSeconds < 10 ? '0' : ''}{recordingSeconds}
                         </span>
@@ -763,7 +782,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                           type="button"
                           onClick={handleCancelVoiceNote}
                           className="p-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
-                          title="Cancel Recording"
+                          title={t('common.cancel')}
                         >
                           <Trash2 className="w-4 h-4 text-rose-600" />
                         </button>
@@ -771,10 +790,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                           type="button"
                           onClick={handleStopRecording}
                           className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center space-x-1.5 transition-colors"
-                          title="Done Recording"
+                          title={t('cd.done')}
                         >
                           <Square className="w-3.5 h-3.5 fill-white" />
-                          <span>Done</span>
+                          <span>{t('cd.done')}</span>
                         </button>
                       </div>
                     </div>
@@ -785,7 +804,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         type="button"
                         onClick={handleCancelVoiceNote}
                         className="p-2 rounded-xl hover:bg-slate-750 text-slate-500 hover:text-rose-700 transition-colors"
-                        title="Discard Voice Note"
+                        title={t('common.delete')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -795,10 +814,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         onClick={handleSendVoiceNote}
                         disabled={isSending}
                         className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-95 text-slate-950 font-black text-xs flex items-center space-x-1.5 transition-all shadow-md shadow-teal-500/20"
-                        title="Send Voice Note"
+                        title={t('cd.send')}
                       >
                         <Send className="w-3.5 h-3.5" />
-                        <span>Send</span>
+                        <span>{t('cd.send')}</span>
                       </button>
                     </div>
                   ) : (
@@ -816,7 +835,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         type="button"
                         onClick={handleStartRecording}
                         className="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-200 text-teal-600 hover:text-teal-700 border border-slate-200 transition-all"
-                        title="Record Voice Note"
+                        title={t('cd.record')}
                       >
                         <Mic className="w-4 h-4" />
                       </button>
@@ -824,7 +843,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         type="submit"
                         disabled={isSending || !chatDraft.trim()}
                         className="p-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-bold transition-all shadow-sm"
-                        title="Send Message"
+                        title={t('cd.send')}
                       >
                         <Send className="w-4 h-4" />
                       </button>

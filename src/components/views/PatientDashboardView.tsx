@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { SmartImage } from '../ui/SmartImage';
 import { fetchHomeContent, getCachedHomeContent } from '../../lib/homeContent';
 import { canCall } from '../../lib/staff';
-import { useLang, translate, TKey } from '../../lib/i18n';
+import { useLang, translate, TKey, professionLabel } from '../../lib/i18n';
 import { DEFAULT_SERVICES } from '../../lib/homeContent';
 import {
   Calendar,
@@ -15,10 +15,13 @@ import {
   X,
   MapPin,
   Shield,
-  Mic
+  Mic,
+  CalendarPlus
 } from 'lucide-react';
 import { PatientProfile, VitalRecord, CarePlan, HomeCareRequest, HealthcareWorker } from '../../types';
 import { NavTab } from '../layout/Navigation';
+
+const COLS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'];
 
 interface DashboardProps {
   patient: PatientProfile;
@@ -35,6 +38,7 @@ interface DashboardProps {
   pendingCount?: number;
   onRequestHomeCare?: (req: Omit<HomeCareRequest, 'id' | 'syncStatus'>) => Promise<void>;
   isAdmin?: boolean;
+  onBook?: (worker: HealthcareWorker) => void;
 }
 
 export const PatientDashboardView: React.FC<DashboardProps> = ({
@@ -44,7 +48,8 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
   onStartCall,
   onOpenDirectChat,
   onRequestHomeCare,
-  isAdmin = false
+  isAdmin = false,
+  onBook
 }) => {
   const { t } = useLang();
   // Built-in words are translated; words the admin typed in are shown as written
@@ -327,7 +332,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                 />
                 <div className="absolute top-2.5 right-2.5 z-10">
                   <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white backdrop-blur-sm text-teal-700 border border-teal-500/30 shadow-md">
-                    {worker.profession}
+                    {professionLabel(t, worker.profession)}
                   </span>
                 </div>
                 <div className="absolute bottom-2 left-2 z-10 flex items-center space-x-1.5 bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded-full">
@@ -345,13 +350,13 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                   {worker.specialty || worker.profession}
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  {worker.experienceYears ? `${worker.experienceYears} yrs experience` : 'Verified Clinician'}
+                  {worker.experienceYears ? t('staff.years', { n: worker.experienceYears }) : t('staff.verified')}
                 </p>
               </div>
 
               {/* Actions: doctors can be called, other carers are text only */}
               <div
-                className={`grid ${canCall(worker) ? 'grid-cols-3' : 'grid-cols-1'} gap-2 w-full pt-1`}
+                className={`grid ${COLS[(canCall(worker) ? 3 : 1) + (onBook ? 1 : 0)]} gap-2 w-full pt-1`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -381,6 +386,16 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                       <span>{t('act.video')}</span>
                     </button>
                   </>
+                )}
+                {onBook && (
+                  <button
+                    type="button"
+                    onClick={() => onBook(worker)}
+                    className="py-2 px-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 font-bold text-xs border border-amber-200 flex items-center justify-center space-x-1 transition-all"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('ap.book')}</span>
+                  </button>
                 )}
               </div>
             </div>

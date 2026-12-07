@@ -76,7 +76,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage('Image size must be under 5MB.');
+      setErrorMessage(t('auth.imgTooBig'));
       return;
     }
 
@@ -152,16 +152,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           // Real login: the admin created this doctor's email + password
           const { user, error } = await signInDoctor(cleanEmail, cleanPass);
           if (error || !user) {
-            setErrorMessage('Wrong email or password. Please check the details the admin gave you.');
+            setErrorMessage(t('auth.wrongDoctor'));
             return;
           }
           const clinician = await fetchClinicianByEmail(cleanEmail);
           if (!clinician) {
             await signOutDoctor();
-            setErrorMessage('This doctor account is deactivated or not registered. Please contact the VitaNova admin.');
+            setErrorMessage(t('auth.deactivated'));
             return;
           }
-          setSuccessMessage(`Welcome back, ${clinician.name}!`);
+          setSuccessMessage(t('auth.welcomeBack', { name: clinician.name }));
           setTimeout(() => {
             onDoctorLogin(clinician as HealthcareWorker, false);
             onClose();
@@ -169,7 +169,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           return;
         } else {
           // Doctors don't register themselves: the admin creates their account
-          setErrorMessage('Doctor accounts are created by the VitaNova admin. Please ask the admin for your email and password.');
+          setErrorMessage(t('auth.doctorByAdmin'));
           return;
         }
       }
@@ -178,7 +178,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (role === 'patient') {
         if (action === 'signin') {
           if (!cleanEmail || !cleanPass) {
-            setErrorMessage('Enter your email and password.');
+            setErrorMessage(t('auth.enterEmailPw'));
             return;
           }
           const { patient: online, error } = await signInPatient(cleanEmail, cleanPass);
@@ -199,14 +199,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           if (!signedIn) {
             setErrorMessage(
               error && /invalid login/i.test(error)
-                ? 'Wrong email or password.'
-                : error || 'Wrong email or password.'
+                ? t('auth.wrong')
+                : error || t('auth.wrong')
             );
             return;
           }
 
           await db.patients.put(signedIn);
-          setSuccessMessage(`Welcome back, ${signedIn.fullName}!`);
+          setSuccessMessage(t('auth.welcomeBack', { name: signedIn.fullName }));
           const who = signedIn;
           setTimeout(() => {
             onPatientLogin(who);
@@ -216,11 +216,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         } else {
           // PATIENT SIGN UP
           if (!fullName.trim()) {
-            setErrorMessage('Please enter your full name.');
+            setErrorMessage(t('auth.enterName'));
             return;
           }
           if (cleanPass.length < 6) {
-            setErrorMessage('Password must be at least 6 characters.');
+            setErrorMessage(t('adm.min6'));
             return;
           }
 
@@ -257,7 +257,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           await db.patients.put(newPatient);
           await savePatientProfile(newPatient);
 
-          setSuccessMessage(`Welcome, ${newPatient.fullName}!`);
+          setSuccessMessage(t('auth.welcome', { name: newPatient.fullName }));
           setTimeout(() => {
             onPatientLogin(newPatient);
             onClose();
@@ -267,7 +267,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     } catch (err: any) {
       console.warn('[VitaNova Auth Error]:', err);
-      setErrorMessage(err?.message || 'Authentication error. Please try again.');
+      setErrorMessage(err?.message || t('auth.error'));
     } finally {
       setLoading(false);
     }
@@ -390,7 +390,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="absolute -bottom-1 -right-1 p-1 rounded-lg bg-teal-500 text-slate-950 shadow-md hover:bg-teal-400"
-                  title="Upload picture"
+                  title={t('auth.choosePhoto')}
                 >
                   <Camera className="w-3.5 h-3.5" />
                 </button>
@@ -430,7 +430,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder={role === 'doctor' ? 'Dr. Name' : 'Your Full Name'}
+                placeholder={role === 'doctor' ? 'Dr. Name' : t('auth.fullName')}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
             </div>
@@ -440,7 +440,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {role === 'doctor' && action === 'signup' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Specialty</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('adm.specialty')}</label>
                 <input
                   type="text"
                   value={specialty}
@@ -450,7 +450,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Fee (UGX)</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('adm.fee')}</label>
                 <input
                   type="number"
                   value={feeUGX}

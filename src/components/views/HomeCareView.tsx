@@ -7,10 +7,11 @@ import {
   UserCheck,
   Baby,
   Activity,
-  MessageCircle
+  MessageCircle,
+  CalendarPlus
 } from 'lucide-react';
 import { HomeCareRequest, HealthcareWorker } from '../../types';
-import { useLang } from '../../lib/i18n';
+import { useLang, professionLabel } from '../../lib/i18n';
 
 interface HomeCareViewProps {
   requests: HomeCareRequest[];
@@ -19,6 +20,7 @@ interface HomeCareViewProps {
   networkState: string;
   clinicians?: HealthcareWorker[];
   onOpenAdminChat?: () => void;
+  onBook?: (worker: HealthcareWorker) => void;
 }
 
 export const HomeCareView: React.FC<HomeCareViewProps> = ({
@@ -27,7 +29,8 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
   onCompleteVisit,
   networkState,
   clinicians = [],
-  onOpenAdminChat
+  onOpenAdminChat,
+  onBook
 }) => {
   const { t } = useLang();
   const [selectedVisitForDocumentation, setSelectedVisitForDocumentation] = useState<HomeCareRequest | null>(null);
@@ -113,11 +116,11 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block" />
               <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
                 {activeCategory === 'all'
-                  ? 'Nurses, Nannies & Carers'
-                  : activeCategory === 'Nurse' ? 'Nurses'
-                  : activeCategory === 'Nanny' ? 'Nannies'
-                  : activeCategory === 'Midwife' ? 'Midwives'
-                  : 'Physiotherapists'}
+                  ? t('hc.allCarers')
+                  : activeCategory === 'Nurse' ? t('staff.nurses')
+                  : activeCategory === 'Nanny' ? t('staff.nannies')
+                  : activeCategory === 'Midwife' ? t('staff.midwives')
+                  : t('staff.physios')}
               </h2>
             </div>
           </div>
@@ -141,7 +144,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                   {/* Profession Badge */}
                   <div className="absolute top-2.5 right-2.5 z-10">
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/95 backdrop-blur-sm text-teal-700 border border-teal-200 shadow-md">
-                      {worker.profession}
+                      {professionLabel(t, worker.profession)}
                     </span>
                   </div>
 
@@ -157,7 +160,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                 </div>
 
                 {/* Book via Chat */}
-                <div className="w-full pt-0.5">
+                <div className={`w-full pt-0.5 grid gap-2 ${onBook ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <button
                     onClick={() => onOpenAdminChat?.()}
                     className="w-full py-2.5 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-95 text-white font-bold text-xs flex items-center justify-center space-x-1.5 shadow-sm shadow-teal-500/25 transition-all"
@@ -165,6 +168,15 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                     <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('act.text')}</span>
                   </button>
+                  {onBook && (
+                    <button
+                      onClick={() => onBook(worker)}
+                      className="w-full py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 font-bold text-xs flex items-center justify-center space-x-1.5 transition-all"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('ap.book')}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -172,14 +184,14 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
         </div>
       ) : (
         <div className="text-center py-12 text-slate-500 text-sm bg-slate-50 rounded-2xl border border-slate-100">
-          No {activeCategory === 'all' ? 'staff' : activeCategory.toLowerCase() + 's'} available yet.
+          {t('hc.noneYet')}
         </div>
       )}
 
       {/* Active & Scheduled Home Visits */}
       {requests.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-sm font-bold text-slate-900 tracking-tight">Your Home Care Visits</h2>
+          <h2 className="text-sm font-bold text-slate-900 tracking-tight">{t('hc.visits')}</h2>
           <div className="space-y-3">
             {requests.map((req) => (
               <div
@@ -193,7 +205,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">
-                        {req.serviceType} Visit • {req.patientName}
+                        {req.serviceType} • {req.patientName}
                       </h3>
                       <p className="text-[11px] text-slate-500 flex items-center space-x-1 mt-0.5">
                         <MapPin className="w-3 h-3 text-slate-500" />
@@ -206,7 +218,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : 'bg-teal-50 text-teal-700 border-teal-200'
                   }`}>
-                    {req.status === 'completed' ? 'Completed' : 'Confirmed'}
+                    {t(req.status === 'completed' ? 'ap.status.completed' : 'ap.status.confirmed')}
                   </span>
                 </div>
 
@@ -218,12 +230,12 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                       className="w-11 h-11 rounded-xl object-cover border border-teal-200 shrink-0"
                     />
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{req.assignedWorkerName || 'To be assigned'}</p>
+                      <p className="text-xs font-bold text-slate-900">{req.assignedWorkerName || t('hc.toBeAssigned')}</p>
                       <p className="text-[11px] text-teal-600 font-medium">{req.serviceType}</p>
                     </div>
                   </div>
                   <div className="text-left sm:text-right text-xs text-slate-600">
-                    <span className="text-[11px] text-slate-500 block">Scheduled Arrival:</span>
+                    <span className="text-[11px] text-slate-500 block">{t('hc.arrival')}</span>
                     <span className="font-bold text-slate-900">{req.scheduledDate}</span>
                   </div>
                 </div>
@@ -244,7 +256,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                       }}
                       className="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-500 text-teal-600 hover:text-white font-semibold text-xs transition-colors border border-teal-200"
                     >
-                      Complete Visit Notes
+                      {t('hc.completeNotes')}
                     </button>
                   )}
                 </div>
@@ -259,24 +271,24 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">Document Home Visit Completion</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('hc.docTitle')}</h3>
               <button onClick={() => setSelectedVisitForDocumentation(null)} className="text-slate-500 hover:text-slate-900 text-xl leading-none">✕</button>
             </div>
             <form onSubmit={handleDocSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Clinical Progress & Dressing Notes</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">{t('hc.progressNotes')}</label>
                 <textarea
                   rows={4}
                   value={visitNotes}
                   onChange={(e) => setVisitNotes(e.target.value)}
-                  placeholder="Record vitals checked, sterile dressing applied, patient education provided..."
+                  placeholder={t('hc.notesPlaceholder')}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   required
                 />
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700">Patient Bedside Acknowledgment</span>
+                  <span className="font-semibold text-slate-700">{t('hc.ack')}</span>
                   <PenTool className="w-4 h-4 text-teal-500" />
                 </div>
                 <label className="flex items-center space-x-2 cursor-pointer pt-1">
@@ -288,7 +300,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                     required
                   />
                   <span className="text-xs text-slate-600">
-                    Patient / Guardian confirms completion of visit and nursing care.
+                    {t('hc.ackText')}
                   </span>
                 </label>
               </div>
@@ -298,14 +310,14 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                   onClick={() => setSelectedVisitForDocumentation(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={!signatureDone}
                   className="px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-white font-bold text-xs"
                 >
-                  Save & Complete Visit
+                  {t('hc.saveComplete')}
                 </button>
               </div>
             </form>

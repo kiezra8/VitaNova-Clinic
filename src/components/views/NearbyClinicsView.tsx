@@ -427,10 +427,10 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
                   </div>
                   {isAdmin && (
                     <div className="absolute top-2.5 right-2.5 flex gap-1.5">
-                      <button onClick={() => openForm(c)} className="p-2 rounded-full bg-white/95 text-slate-700 shadow-sm" title="Edit">
+                      <button onClick={() => openForm(c)} className="p-2 rounded-full bg-white/95 text-slate-700 shadow-sm" title={t('mr.edit')}>
                         <Pencil className="w-4 h-4" />
                       </button>
-                      <button onClick={() => removeClinic(c)} className="p-2 rounded-full bg-white/95 text-rose-600 shadow-sm" title="Remove">
+                      <button onClick={() => removeClinic(c)} className="p-2 rounded-full bg-white/95 text-rose-600 shadow-sm" title={t('common.delete')}>
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -529,13 +529,13 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
               }}
             />
 
-            <input value={fName} onChange={(e) => setFName(e.target.value)} placeholder="Clinic name" className={input} required />
-            <input value={fAddress} onChange={(e) => setFAddress(e.target.value)} placeholder="Street / building" className={input} required />
+            <input value={fName} onChange={(e) => setFName(e.target.value)} placeholder={t('nc.fName')} className={input} required />
+            <input value={fAddress} onChange={(e) => setFAddress(e.target.value)} placeholder={t('nc.fAddress')} className={input} required />
             <div className="grid grid-cols-2 gap-2">
-              <input value={fCity} onChange={(e) => setFCity(e.target.value)} placeholder="Town" className={input} />
-              <input value={fHours} onChange={(e) => setFHours(e.target.value)} placeholder="Open hours" className={input} />
+              <input value={fCity} onChange={(e) => setFCity(e.target.value)} placeholder={t('nc.fTown')} className={input} />
+              <input value={fHours} onChange={(e) => setFHours(e.target.value)} placeholder={t('nc.fHours')} className={input} />
             </div>
-            <input value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder="Phone" type="tel" className={input} />
+            <input value={fPhone} onChange={(e) => setFPhone(e.target.value)} placeholder={t('mr.phone')} type="tel" className={input} />
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">

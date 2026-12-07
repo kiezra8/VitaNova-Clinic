@@ -41,6 +41,9 @@ import { PaymentModal } from './components/views/PaymentModal';
 import { FitnessView } from './components/views/FitnessView';
 import { VideoCallModal } from './components/views/VideoCallModal';
 import { AuthModal } from './components/auth/AuthModal';
+import { BookingSheet } from './components/views/BookingSheet';
+import { AppointmentsView } from './components/views/AppointmentsView';
+import { useLang } from './lib/i18n';
 import {
   fetchClinicians,
   sendCallSignal,
@@ -221,6 +224,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
 ];
 
 export const App: React.FC = () => {
+  const { t } = useLang();
   const [currentRole, setCurrentRole] = useState<UserRole>('patient');
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [networkState, setNetworkState] = useState<NetworkState>(networkSentinel.getState());
@@ -292,6 +296,10 @@ export const App: React.FC = () => {
   const [authModalAction, setAuthModalAction] = useState<'signin' | 'signup'>('signin');
   const [authModalCallPrompt, setAuthModalCallPrompt] = useState<string | null>(null);
   const [pendingCall, setPendingCall] = useState<{ clinician: HealthcareWorker; type: 'video' | 'audio' } | null>(null);
+  // Appointment booking
+  const [bookingWorker, setBookingWorker] = useState<HealthcareWorker | null>(null);
+  const [pendingBooking, setPendingBooking] = useState<HealthcareWorker | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   // Visitors who aren't signed in get one stable id per device (used for chats and calls)
   const [guestId] = useState<string>(() => {
@@ -1003,6 +1011,13 @@ export const App: React.FC = () => {
     localStorage.setItem('vitanova_current_patient_id', loggedInPatient.id);
     localStorage.setItem('vitanova_patient_logged_in', 'true');
 
+    // If a booking was pending before sign-in, open it now
+    if (pendingBooking) {
+      const w = pendingBooking;
+      setPendingBooking(null);
+      setTimeout(() => setBookingWorker(w), 400);
+    }
+
     // If a call was pending before authentication, start it automatically!
     if (pendingCall) {
       const call = pendingCall;
@@ -1040,7 +1055,7 @@ export const App: React.FC = () => {
       await deletePatientAccount(id);
     } catch (err) {
       console.error('[VitaNova] Account deletion failed', err);
-      alert('Could not delete the account. Please try again.');
+      alert(t('acc.deleteFailed'));
       return;
     }
     handlePatientLogout();
@@ -1188,6 +1203,27 @@ export const App: React.FC = () => {
 
   const [directChatTarget, setDirectChatTarget] = useState<HealthcareWorker | null>(null);
 
+  // Book an appointment with a doctor, nurse, nanny or other worker (patients only)
+  const handleBook = (worker: HealthcareWorker) => {
+    if (!isPatientLoggedIn) {
+      setPendingBooking(worker);
+      setAuthModalRole('patient');
+      setAuthModalAction('signin');
+      setAuthModalCallPrompt(t('ap.signInFirst'));
+      setAuthModalOpen(true);
+      return;
+    }
+    setBookingWorker(worker);
+  };
+  // Staff don't book with each other
+  const bookHandler = isDoctorLoggedIn || isAdmin ? undefined : handleBook;
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   const handleOpenDirectChat = (clinician: HealthcareWorker) => {
     setDirectChatTarget(clinician);
     setActiveTab('consultation');
@@ -1319,6 +1355,7 @@ export const App: React.FC = () => {
             pendingCount={syncInfo.pendingCount}
             onRequestHomeCare={handleRequestHomeCare}
             isAdmin={isAdmin}
+            onBook={bookHandler}
           />
         )}
 
@@ -1371,6 +1408,7 @@ export const App: React.FC = () => {
             currentUserRole={isDoctorLoggedIn ? 'doctor' : 'patient'}
             onRequestHomeCare={handleRequestHomeCare}
             directChatClinician={directChatTarget}
+            onBook={bookHandler}
           />
         )}
 
@@ -1387,8 +1425,35 @@ export const App: React.FC = () => {
               const adminDoctor = clinicians.find((c) => c.id === 'doc_israel') || DEFAULT_CLINICIANS[0];
               handleOpenDirectChat(adminDoctor);
             }}
+            onBook={bookHandler}
           />
         )}
+
+        {/* Appointments */}
+        {activeTab === 'appointments' &&
+          (isAdmin || isDoctorLoggedIn || (isPatientLoggedIn && patient?.id) ? (
+            <AppointmentsView
+              viewer={isAdmin ? 'admin' : isDoctorLoggedIn ? 'staff' : 'patient'}
+              userId={isDoctorLoggedIn ? loggedInDoctor?.id || '' : patient?.id || ''}
+              clinicians={clinicians}
+              onMessageWorker={handleOpenDirectChat}
+            />
+          ) : (
+            <div className="max-w-md mx-auto py-16 text-center space-y-4">
+              <p className="text-slate-600">{t('ap.signInFirst')}</p>
+              <button
+                onClick={() => {
+                  setAuthModalRole('patient');
+                  setAuthModalAction('signin');
+                  setAuthModalCallPrompt(null);
+                  setAuthModalOpen(true);
+                }}
+                className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold"
+              >
+                {t('acc.signIn')}
+              </button>
+            </div>
+          ))}
 
         {/* Chronic Care ("My Care Plan") */}
         {activeTab === 'chronic' && (
@@ -1530,7 +1595,7 @@ export const App: React.FC = () => {
             </h2>
             <p className="text-sm text-white/70 mt-2 flex items-center gap-1.5">
               {incomingCall.callType === 'video' ? <Video className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
-              <span>VitaNova {incomingCall.callType === 'video' ? 'video' : 'voice'} call</span>
+              <span>{t(incomingCall.callType === 'video' ? 'call.incomingVideo' : 'call.incomingVoice')}</span>
             </p>
           </div>
 
@@ -1566,11 +1631,11 @@ export const App: React.FC = () => {
                     setIncomingCall(null);
                   }}
                   className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all"
-                  title="Decline Call"
+                  title={t('call.decline')}
                 >
                   <PhoneOff className="w-7 h-7 text-white" />
                 </button>
-                <span className="text-sm text-white/80">Decline</span>
+                <span className="text-sm text-white/80">{t('call.decline')}</span>
               </div>
 
               {/* Answer */}
@@ -1595,15 +1660,40 @@ export const App: React.FC = () => {
                     setIncomingCall(null);
                   }}
                   className="w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 flex items-center justify-center shadow-lg shadow-emerald-500/30 transition-all"
-                  title="Answer Call"
+                  title={t('call.accept')}
                 >
                   <Phone className="w-7 h-7 text-white" />
                 </button>
-                <span className="text-sm text-white/80">Accept</span>
+                <span className="text-sm text-white/80">{t('call.accept')}</span>
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── APPOINTMENT BOOKING ── */}
+      {bookingWorker && patient && (
+        <BookingSheet
+          worker={bookingWorker}
+          patient={{ id: patient.id, fullName: patient.fullName, phone: patient.phone, location: patient.location }}
+          onClose={() => setBookingWorker(null)}
+          onBooked={(msg) => {
+            setBookingWorker(null);
+            setToast(msg);
+          }}
+        />
+      )}
+
+      {toast && (
+        <button
+          onClick={() => {
+            setToast(null);
+            setActiveTab('appointments');
+          }}
+          className="fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-[270] max-w-[90vw] px-4 py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-xl"
+        >
+          {toast}
+        </button>
       )}
 
       {/* ── UNIFIED AUTH MODAL (Patients & Doctors) ── */}

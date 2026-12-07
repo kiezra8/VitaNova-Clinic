@@ -9,6 +9,7 @@ import {
   saveHomeContent,
   uploadSiteImage
 } from '../../lib/homeContent';
+import { useLang } from '../../lib/i18n';
 
 interface Props {
   onResult: (kind: 'ok' | 'error', text: string) => void;
@@ -17,6 +18,7 @@ interface Props {
 const MAX_BYTES = 8 * 1024 * 1024;
 
 export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
+  const { t } = useLang();
   const [content, setContent] = useState<HomeContent>(getCachedHomeContent);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -31,7 +33,7 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
     setSaving(true);
     const err = await saveHomeContent(next);
     setSaving(false);
-    if (err) onResult('error', `Could not save: ${err}`);
+    if (err) onResult('error', `${t('adm.couldNotSave')}: ${err}`);
     else onResult('ok', okText);
   };
 
@@ -43,20 +45,20 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    const t = target.current;
-    if (!file || !t) return;
-    if (!file.type.startsWith('image/')) return onResult('error', 'Please choose a picture.');
-    if (file.size > MAX_BYTES) return onResult('error', 'Picture is too big (max 8 MB).');
-    setBusyId(t.id);
+    const tg = target.current;
+    if (!file || !tg) return;
+    if (!file.type.startsWith('image/')) return onResult('error', t('adm.choosePicture'));
+    if (file.size > MAX_BYTES) return onResult('error', t('adm.tooBig'));
+    setBusyId(tg.id);
     const { url, error } = await uploadSiteImage(file);
     setBusyId(null);
-    if (!url) return onResult('error', `Upload failed: ${error}`);
+    if (!url) return onResult('error', `${t('adm.uploadFailed')}: ${error}`);
     const next: HomeContent =
-      t.kind === 'slide'
-        ? { ...content, slides: content.slides.map((s) => (s.id === t.id ? { ...s, image: url } : s)) }
-        : { ...content, services: content.services.map((s) => (s.id === t.id ? { ...s, image: url } : s)) };
+      tg.kind === 'slide'
+        ? { ...content, slides: content.slides.map((s) => (s.id === tg.id ? { ...s, image: url } : s)) }
+        : { ...content, services: content.services.map((s) => (s.id === tg.id ? { ...s, image: url } : s)) };
     setContent(next);
-    await persist(next, 'Picture changed');
+    await persist(next, t('adm.pictureChanged'));
   };
 
   const setSlideText = (id: string, field: 'label' | 'subtitle', value: string) =>
@@ -70,7 +72,7 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
         ? { ...content, slides: content.slides.map((s) => (s.id === id ? DEFAULT_SLIDES.find((d) => d.id === id) || s : s)) }
         : { ...content, services: content.services.map((s) => (s.id === id ? DEFAULT_SERVICES.find((d) => d.id === id) || s : s)) };
     setContent(next);
-    persist(next, 'Restored');
+    persist(next, t('adm.restored'));
   };
 
   const input = 'w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40';
@@ -83,7 +85,7 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
     >
       <img src={src} alt="" className="w-full h-full object-cover" />
       <span className="absolute inset-0 bg-black/35 flex items-center justify-center text-white">
-        {busyId === id ? <span className="text-xs font-semibold">Uploading…</span> : <Camera className="w-5 h-5" />}
+        {busyId === id ? <span className="text-xs font-semibold">{t('adm.uploading')}</span> : <Camera className="w-5 h-5" />}
       </span>
     </button>
   );
@@ -93,7 +95,7 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Carousel</h2>
+        <h2 className="font-semibold">{t('adm.carousel')}</h2>
         {content.slides.map((s) => (
           <div key={s.id} className="flex gap-3 items-start">
             <PhotoBox src={s.image} id={s.id} kind="slide" wide />
@@ -101,7 +103,7 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
               <input value={s.label} onChange={(e) => setSlideText(s.id, 'label', e.target.value)} className={`${input} font-semibold text-xs`} />
               <textarea rows={3} value={s.subtitle} onChange={(e) => setSlideText(s.id, 'subtitle', e.target.value)} className={`${input} resize-none text-xs`} />
             </div>
-            <button type="button" onClick={() => resetOne('slide', s.id)} className="p-2 text-slate-400 hover:text-slate-700" title="Restore original">
+            <button type="button" onClick={() => resetOne('slide', s.id)} className="p-2 text-slate-400 hover:text-slate-700" title={t('adm.restore')}>
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
@@ -109,12 +111,12 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Service cards</h2>
+        <h2 className="font-semibold">{t('adm.serviceCards')}</h2>
         {content.services.map((s) => (
           <div key={s.id} className="flex gap-3 items-center">
             <PhotoBox src={s.image} id={s.id} kind="service" />
             <input value={s.title} onChange={(e) => setServiceTitle(s.id, e.target.value)} className={`${input} flex-1 font-semibold`} />
-            <button type="button" onClick={() => resetOne('service', s.id)} className="p-2 text-slate-400 hover:text-slate-700" title="Restore original">
+            <button type="button" onClick={() => resetOne('service', s.id)} className="p-2 text-slate-400 hover:text-slate-700" title={t('adm.restore')}>
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
@@ -124,10 +126,10 @@ export const AdminHomeEditor: React.FC<Props> = ({ onResult }) => {
       <button
         type="button"
         disabled={saving}
-        onClick={() => persist(content, 'Home page saved')}
+        onClick={() => persist(content, t('adm.homeSaved'))}
         className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold"
       >
-        {saving ? 'Saving…' : 'Save text'}
+        {saving ? t('common.saving') : t('adm.saveText')}
       </button>
     </div>
   );

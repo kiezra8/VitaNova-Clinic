@@ -25,6 +25,7 @@ import {
   CallLog
 } from '../../lib/supabase';
 import { AdminHomeEditor } from './AdminHomeEditor';
+import { useLang, TKey } from '../../lib/i18n';
 
 interface AdminDashboardProps {
   outboxItems?: SyncOutboxItem[];
@@ -63,11 +64,11 @@ const STATUS_STYLE: Record<string, string> = {
   ringing: 'text-slate-600 bg-slate-100'
 };
 const STATUS_LABEL: Record<string, string> = {
-  answered: 'Answered',
-  ended: 'Completed',
-  missed: 'Missed',
-  declined: 'Declined',
-  ringing: 'Ringing'
+  answered: 'adm.st.answered',
+  ended: 'ap.status.completed',
+  missed: 'adm.st.missed',
+  declined: 'ap.status.declined',
+  ringing: 'adm.st.ringing'
 };
 
 export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
@@ -77,6 +78,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
   isAdmin = false,
   onOpenAuthModal
 }) => {
+  const { t: tr } = useLang();
   const [tab, setTab] = useState<'doctors' | 'calls' | 'home'>('doctors');
   const [doctorSearch, setDoctorSearch] = useState('');
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -128,14 +130,14 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
         <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 mx-auto flex items-center justify-center">
           <Lock className="w-7 h-7" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900">Admin only</h2>
+        <h2 className="text-lg font-bold text-slate-900">{tr('adm.only')}</h2>
         {onOpenAuthModal && (
           <button
             type="button"
             onClick={onOpenAuthModal}
             className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm"
           >
-            Sign in
+            {tr('acc.signIn')}
           </button>
         )}
       </div>
@@ -186,11 +188,11 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     const email = fEmail.trim().toLowerCase();
     const password = fPassword.trim();
     if (!name || !email) {
-      showToast('error', 'Name and email are required.');
+      showToast('error', tr('adm.nameEmail'));
       return;
     }
     if (!editing && password.length < 6) {
-      showToast('error', 'Set a password of at least 6 characters.');
+      showToast('error', tr('adm.min6'));
       return;
     }
 
@@ -254,7 +256,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
         fPhotoFile
       );
       if (res?.error) {
-        showToast('error', `Could not save: ${res.error}`);
+        showToast('error', `${tr('adm.couldNotSave')}: ${res.error}`);
         return;
       }
       if (res?.data?.avatar_url) record.avatar = res.data.avatar_url;
@@ -265,8 +267,8 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       showToast(
         'ok',
         editing
-          ? `${record.name} saved.`
-          : `${record.name} can now sign in with ${email} and the password you set.`
+          ? tr('adm.saved', { name: record.name })
+          : tr('adm.canSignIn', { name: record.name, email })
       );
     } finally {
       setSaving(false);
@@ -276,30 +278,30 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
   const toggleActive = async (doc: HealthcareWorker) => {
     if (!onUpdateClinicians) return;
     const makeActive = doc.verified === false;
-    if (!makeActive && !window.confirm(`Deactivate ${doc.name}? They won't be shown to patients and can't sign in.`)) {
+    if (!makeActive && !window.confirm(tr('adm.confirmDeactivate', { name: doc.name }))) {
       return;
     }
     const { error } = await setClinicianActive(doc.id, makeActive);
     if (error) {
-      showToast('error', `Could not update ${doc.name}: ${error}`);
+      showToast('error', `${tr('adm.couldNotSave')}: ${error}`);
       return;
     }
     onUpdateClinicians(
       clinicians.map((c) => (c.id === doc.id ? { ...c, verified: makeActive, available: makeActive } : c))
     );
-    showToast('ok', `${doc.name} ${makeActive ? 'activated' : 'deactivated'}.`);
+    showToast('ok', tr(makeActive ? 'adm.activated' : 'adm.deactivated', { name: doc.name }));
   };
 
   const removeDoctor = async (doc: HealthcareWorker) => {
     if (!onUpdateClinicians) return;
-    if (!window.confirm(`Delete ${doc.name}? They will be removed and can no longer sign in.`)) return;
+    if (!window.confirm(tr('adm.confirmDelete', { name: doc.name }))) return;
     const { error } = await deleteClinician(doc.id);
     if (error) {
-      showToast('error', `Could not delete ${doc.name}: ${error}`);
+      showToast('error', `${tr('adm.couldNotDelete')}: ${error}`);
       return;
     }
     onUpdateClinicians(clinicians.filter((c) => c.id !== doc.id));
-    showToast('ok', `${doc.name} deleted.`);
+    showToast('ok', tr('adm.deleted', { name: doc.name }));
   };
 
   const ds = doctorSearch.trim().toLowerCase();
@@ -340,21 +342,21 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
         >
           {toast.kind === 'ok' ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertTriangle className="w-5 h-5 shrink-0" />}
           <span className="flex-1">{toast.text}</span>
-          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss">
+          <button type="button" onClick={() => setToast(null)} aria-label={tr('common.close')}>
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Admin</h1>
+        <h1 className="text-xl font-bold">{tr('adm.title')}</h1>
         {tab === 'doctors' && (
           <button
             onClick={openAdd}
             className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            Add staff
+            {tr('adm.addStaff')}
           </button>
         )}
       </div>
@@ -367,7 +369,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
             onClick={() => setTab(t)}
             className={`py-2 rounded-lg transition-colors ${tab === t ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}
           >
-            {t === 'doctors' ? `Staff (${clinicians.length})` : t === 'calls' ? 'Calls' : 'Home'}
+            {t === 'doctors' ? `${tr('adm.staff')} (${clinicians.length})` : t === 'calls' ? tr('adm.calls') : tr('nav.home')}
           </button>
         ))}
       </div>
@@ -380,7 +382,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
               type="search"
               value={doctorSearch}
               onChange={(e) => setDoctorSearch(e.target.value)}
-              placeholder="Search staff"
+              placeholder={tr('adm.searchStaff')}
               className="w-full bg-slate-100 rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
             />
           </div>
@@ -402,7 +404,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                       <p className="text-[15px] font-semibold truncate">{doc.name}</p>
                       {inactive && (
                         <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 shrink-0">
-                          Inactive
+                          {tr('adm.inactive')}
                         </span>
                       )}
                     </div>
@@ -416,7 +418,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                       <button
                         onClick={() => onMessageDoctor(doc)}
                         className="w-9 h-9 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-700 flex items-center justify-center"
-                        title={`Message ${doc.name}`}
+                        title={tr('act.text')}
                       >
                         <MessageSquare className="w-4 h-4" />
                       </button>
@@ -424,7 +426,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                     <button
                       onClick={() => openEdit(doc)}
                       className="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-600 flex items-center justify-center"
-                      title="Edit"
+                      title={tr('mr.edit')}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -433,14 +435,14 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                       className={`w-9 h-9 rounded-full flex items-center justify-center ${
                         inactive ? 'text-emerald-600 hover:bg-emerald-50' : 'text-amber-600 hover:bg-amber-50'
                       }`}
-                      title={inactive ? 'Activate' : 'Deactivate'}
+                      title={inactive ? tr('adm.activate') : tr('adm.deactivate')}
                     >
                       <Power className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => removeDoctor(doc)}
                       className="w-9 h-9 rounded-full text-rose-600 hover:bg-rose-50 flex items-center justify-center"
-                      title="Delete"
+                      title={tr('common.delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -448,7 +450,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 </div>
               );
             })}
-            {shownDoctors.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No staff found.</p>}
+            {shownDoctors.length === 0 && <p className="py-8 text-center text-sm text-slate-500">{tr('adm.noStaff')}</p>}
           </div>
         </>
       )}
@@ -462,7 +464,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 type="search"
                 value={callSearch}
                 onChange={(e) => setCallSearch(e.target.value)}
-                placeholder="Search by doctor or patient name"
+                placeholder={tr('adm.searchCalls')}
                 className="w-full bg-slate-100 rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
               />
             </div>
@@ -472,7 +474,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 onChange={(e) => setCallDoctor(e.target.value)}
                 className="flex-1 sm:flex-none bg-slate-100 rounded-full px-4 py-2.5 text-sm focus:outline-none"
               >
-                <option value="all">All doctors</option>
+                <option value="all">{tr('adm.allDoctors')}</option>
                 {clinicians.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -482,7 +484,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
               <button
                 onClick={loadCalls}
                 className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
-                title="Refresh"
+                title={tr('adm.refresh')}
               >
                 <RefreshCw className={`w-4 h-4 ${callsLoading ? 'animate-spin' : ''}`} />
               </button>
@@ -490,7 +492,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
           </div>
 
           <p className="text-xs text-slate-500">
-            {callRows.length} call{callRows.length === 1 ? '' : 's'}
+            {tr('adm.callCount', { n: callRows.length })}
           </p>
 
           <div className="divide-y divide-slate-100 border-y border-slate-100">
@@ -520,12 +522,12 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                     STATUS_STYLE[r.status] || 'text-slate-600 bg-slate-100'
                   }`}
                 >
-                  {STATUS_LABEL[r.status] || r.status}
+                  {STATUS_LABEL[r.status] ? tr(STATUS_LABEL[r.status] as TKey) : r.status}
                 </span>
               </div>
             ))}
             {callRows.length === 0 && (
-              <p className="py-8 text-center text-sm text-slate-500">{callsLoading ? 'Loading…' : 'No calls.'}</p>
+              <p className="py-8 text-center text-sm text-slate-500">{callsLoading ? tr('adm.loading') : tr('adm.noCalls')}</p>
             )}
           </div>
         </>
@@ -545,8 +547,8 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
             className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">{editing ? 'Edit' : 'Add staff'}</h3>
-              <button type="button" onClick={() => setFormOpen(false)} className="p-1.5 rounded-full hover:bg-slate-100" aria-label="Close">
+              <h3 className="text-lg font-bold">{editing ? tr('mr.edit') : tr('adm.addStaff')}</h3>
+              <button type="button" onClick={() => setFormOpen(false)} className="p-1.5 rounded-full hover:bg-slate-100" aria-label={tr('common.close')}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -559,14 +561,14 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                   <Camera className="w-6 h-6" />
                 </div>
               )}
-              <span className="text-sm font-semibold text-teal-700">Photo</span>
+              <span className="text-sm font-semibold text-teal-700">{tr('auth.photo')}</span>
               <input type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
             </label>
 
             {[
-              { label: 'Full name', value: fName, set: setFName, type: 'text', required: true, placeholder: 'Dr. Jane Kigozi' },
-              { label: 'Specialty', value: fSpecialty, set: setFSpecialty, type: 'text', placeholder: 'General Doctor' },
-              { label: 'Email (for sign in)', value: fEmail, set: setFEmail, type: 'email', required: true, placeholder: 'doctor@vitanova.ug' }
+              { label: tr('auth.fullName'), value: fName, set: setFName, type: 'text', required: true, placeholder: 'Dr. Jane Kigozi' },
+              { label: tr('adm.specialty'), value: fSpecialty, set: setFSpecialty, type: 'text', placeholder: 'General Doctor' },
+              { label: tr('adm.emailSignIn'), value: fEmail, set: setFEmail, type: 'email', required: true, placeholder: 'doctor@vitanova.ug' }
             ].map((f) => (
               <label key={f.label} className="block">
                 <span className="text-xs font-semibold text-slate-600">{f.label}</span>
@@ -583,7 +585,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
 
             <label className="block">
               <span className="text-xs font-semibold text-slate-600">
-                {editing ? 'Password (only if they have no login yet)' : 'Password'}
+                {editing ? tr('adm.passwordEdit') : tr('auth.password')}
               </span>
               <input
                 type="text"
@@ -591,7 +593,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 required={!editing}
                 minLength={editing ? undefined : 6}
                 value={fPassword}
-                placeholder={editing ? 'Leave empty to keep' : 'At least 6 characters'}
+                placeholder={editing ? tr('adm.leaveEmpty') : tr('adm.min6')}
                 onChange={(e) => setFPassword(e.target.value)}
                 className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500/40"
               />
@@ -599,7 +601,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="text-xs font-semibold text-slate-600">Role</span>
+                <span className="text-xs font-semibold text-slate-600">{tr('adm.role')}</span>
                 <select
                   value={fProfession}
                   onChange={(e) => setFProfession(e.target.value as Profession)}
@@ -607,13 +609,13 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 >
                   {PROFESSIONS.map((p) => (
                     <option key={p} value={p}>
-                      {p}
+                      {tr(`prof.${p}` as TKey)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="block">
-                <span className="text-xs font-semibold text-slate-600">Fee (UGX)</span>
+                <span className="text-xs font-semibold text-slate-600">{tr('adm.fee')}</span>
                 <input
                   type="number"
                   min={0}
@@ -625,7 +627,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
             </div>
 
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">Phone (private)</span>
+              <span className="text-xs font-semibold text-slate-600">{tr('adm.phonePrivate')}</span>
               <input
                 type="tel"
                 value={fPhone}
@@ -640,7 +642,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
               disabled={saving}
               className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold"
             >
-              {saving ? 'Saving…' : editing ? 'Save' : 'Add'}
+              {saving ? tr('common.saving') : editing ? tr('common.save') : tr('adm.add')}
             </button>
           </form>
         </div>

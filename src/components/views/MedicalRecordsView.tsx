@@ -31,6 +31,7 @@ import {
   Download
 } from 'lucide-react';
 import { MedicalRecordEntry, PatientProfile, CarePlan } from '../../types';
+import { useLang } from '../../lib/i18n';
 
 interface MedicalRecordsViewProps {
   records: MedicalRecordEntry[];
@@ -51,6 +52,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
   carePlan,
   onUpdateDemographics
 }) => {
+  const { t } = useLang();
   // Use ONLY real records, no hardcoded demo records
   const allRecords = useMemo(() => records || [], [records]);
 
@@ -119,13 +121,13 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
   }, [allRecords]);
 
   const categories = [
-    { id: 'all', label: 'All Records', count: categoryCounts.all, icon: Layers },
-    { id: 'consultation', label: 'Doctor Notes', count: categoryCounts.consultation, icon: UserCheck },
-    { id: 'lab', label: 'Lab Reports', count: categoryCounts.lab, icon: FlaskConical },
-    { id: 'medication', label: 'Prescriptions', count: categoryCounts.medication, icon: Pill },
-    { id: 'condition', label: 'Diagnoses', count: categoryCounts.condition, icon: ShieldCheck },
-    { id: 'immunization', label: 'Vaccines', count: categoryCounts.immunization, icon: Syringe },
-    { id: 'allergy', label: 'Allergies', count: categoryCounts.allergy, icon: AlertCircle }
+    { id: 'all', label: t('mr.all'), count: categoryCounts.all, icon: Layers },
+    { id: 'consultation', label: t('mr.doctorNotes'), count: categoryCounts.consultation, icon: UserCheck },
+    { id: 'lab', label: t('mr.labReports'), count: categoryCounts.lab, icon: FlaskConical },
+    { id: 'medication', label: t('mr.prescriptions'), count: categoryCounts.medication, icon: Pill },
+    { id: 'condition', label: t('mr.diagnoses'), count: categoryCounts.condition, icon: ShieldCheck },
+    { id: 'immunization', label: t('mr.vaccines'), count: categoryCounts.immunization, icon: Syringe },
+    { id: 'allergy', label: t('mr.allergies'), count: categoryCounts.allergy, icon: AlertCircle }
   ];
 
   const uniqueDoctors = useMemo(() => {
@@ -307,7 +309,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           badge: 'bg-purple-100 text-purple-800 border-purple-200',
           dot: 'bg-purple-500',
           icon: FlaskConical,
-          label: 'Laboratory'
+          label: t('mr.laboratory')
         };
       case 'medication':
         return {
@@ -317,7 +319,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
           dot: 'bg-emerald-500',
           icon: Pill,
-          label: 'Prescription'
+          label: t('mr.prescription')
         };
       case 'condition':
         return {
@@ -327,7 +329,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           badge: 'bg-rose-100 text-rose-800 border-rose-200',
           dot: 'bg-rose-500',
           icon: ShieldCheck,
-          label: 'Condition'
+          label: t('mr.condition')
         };
       case 'immunization':
         return {
@@ -337,7 +339,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           badge: 'bg-amber-100 text-amber-800 border-amber-200',
           dot: 'bg-amber-500',
           icon: Syringe,
-          label: 'Vaccine'
+          label: t('mr.vaccine')
         };
       case 'allergy':
         return {
@@ -347,7 +349,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           badge: 'bg-red-100 text-red-800 border-red-200',
           dot: 'bg-red-500',
           icon: AlertCircle,
-          label: 'Allergy Alert'
+          label: t('mr.allergyAlert')
         };
       case 'consultation':
       default:
@@ -358,7 +360,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           badge: 'bg-teal-100 text-teal-800 border-teal-200',
           dot: 'bg-teal-500',
           icon: UserCheck,
-          label: 'Consultation'
+          label: t('mr.consultation')
         };
     }
   };
@@ -375,10 +377,10 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                  {patient.fullName || 'Patient Profile'}
+                  {patient.fullName || t('mr.profile')}
                 </h1>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                  Blood: {patient.bloodGroup || 'O+'}
+                  {t('mr.blood')}: {patient.bloodGroup || 'O+'}
                 </span>
               </div>
             </div>
@@ -390,7 +392,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-all flex items-center space-x-1.5"
             >
               <Edit2 className="w-3.5 h-3.5 text-teal-600" />
-              <span>{isEditingDemographics ? 'Close' : 'Edit'}</span>
+              <span>{isEditingDemographics ? t('common.close') : t('mr.edit')}</span>
             </button>
 
             {/* Scan Previous Medical Documents */}
@@ -399,7 +401,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all flex items-center space-x-1.5 shadow-sm active:scale-95"
             >
               <Camera className="w-3.5 h-3.5" />
-              <span>Scan</span>
+              <span>{t('mr.scan')}</span>
             </button>
 
             {/* Print Summary */}
@@ -408,7 +410,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-all flex items-center space-x-1.5"
             >
               <Printer className="w-3.5 h-3.5 text-teal-600" />
-              <span>Print</span>
+              <span>{t('mr.print')}</span>
             </button>
 
             {/* New Entry Button — Visible ONLY to Healthcare Team / Admin */}
@@ -418,7 +420,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-extrabold text-xs shadow-sm shadow-teal-500/20 transition-all flex items-center space-x-1.5"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add entry</span>
+                <span>{t('mr.addEntry')}</span>
               </button>
             )}
           </div>
@@ -429,19 +431,19 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           <form onSubmit={handleSaveDemographics} className="pt-4 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Legal Name</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{t('auth.fullName')}</label>
                 <input
                   type="text"
                   value={demoFullName}
                   onChange={(e) => setDemoFullName(e.target.value)}
-                  placeholder="Enter full name"
+                  placeholder={t('mr.enterName')}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Date of Birth</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{t('mr.dob')}</label>
                 <input
                   type="date"
                   value={demoDob}
@@ -451,20 +453,20 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Gender / Sex</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{t('mr.sex')}</label>
                 <select
                   value={demoSex}
                   onChange={(e) => setDemoSex(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
                 >
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
-                  <option value="Other">Other</option>
+                  <option value="Female">{t('mr.female')}</option>
+                  <option value="Male">{t('mr.male')}</option>
+                  <option value="Other">{t('mr.other')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Phone Number</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{t('auth.phone')}</label>
                 <input
                   type="tel"
                   value={demoPhone}
@@ -475,7 +477,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Home Address / Location</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{t('mr.address')}</label>
                 <input
                   type="text"
                   value={demoLocation}
@@ -486,7 +488,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Blood Group</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{t('auth.bloodGroup')}</label>
                 <select
                   value={demoBloodGroup}
                   onChange={(e) => setDemoBloodGroup(e.target.value)}
@@ -505,14 +507,14 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             </div>
 
             <div className="pt-2 border-t border-slate-100">
-              <p className="text-[11px] font-bold text-slate-700 mb-2">Emergency Contact</p>
+              <p className="text-[11px] font-bold text-slate-700 mb-2">{t('mr.emContact')}</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <input
                     type="text"
                     value={demoEmergencyName}
                     onChange={(e) => setDemoEmergencyName(e.target.value)}
-                    placeholder="Contact Name"
+                    placeholder={t('mr.contactName')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
                   />
                 </div>
@@ -521,7 +523,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                     type="tel"
                     value={demoEmergencyPhone}
                     onChange={(e) => setDemoEmergencyPhone(e.target.value)}
-                    placeholder="Contact Phone"
+                    placeholder={t('mr.contactPhone')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
                   />
                 </div>
@@ -530,7 +532,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                     type="text"
                     value={demoEmergencyRel}
                     onChange={(e) => setDemoEmergencyRel(e.target.value)}
-                    placeholder="Relationship (e.g. Spouse)"
+                    placeholder={t('mr.relationship')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
                   />
                 </div>
@@ -543,7 +545,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 onClick={() => setIsEditingDemographics(false)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
@@ -551,26 +553,26 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-bold text-xs flex items-center space-x-1.5 shadow-sm"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{isSavingDemographics ? 'Saving…' : 'Save'}</span>
+                <span>{isSavingDemographics ? t('common.saving') : t('common.save')}</span>
               </button>
             </div>
           </form>
         ) : (
           <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Date of Birth</span>
-              <span className="font-bold text-slate-800">{patient.dateOfBirth || 'Not specified'}</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">{t('mr.dob')}</span>
+              <span className="font-bold text-slate-800">{patient.dateOfBirth || t('mr.notSpecified')}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Gender</span>
-              <span className="font-bold text-slate-800">{patient.sex || 'Female'}</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">{t('mr.gender')}</span>
+              <span className="font-bold text-slate-800">{patient.sex === 'Male' ? t('mr.male') : patient.sex === 'Other' ? t('mr.other') : t('mr.female')}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Phone</span>
-              <span className="font-bold text-slate-800">{patient.phone || 'Not provided'}</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">{t('mr.phone')}</span>
+              <span className="font-bold text-slate-800">{patient.phone || t('mr.notProvided')}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-              <span className="text-[10px] text-slate-500 block font-semibold uppercase">Location</span>
+              <span className="text-[10px] text-slate-500 block font-semibold uppercase">{t('auth.location')}</span>
               <span className="font-bold text-slate-800">{patient.location || 'Kampala, Uganda'}</span>
             </div>
           </div>
@@ -584,7 +586,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             <div className="flex items-center space-x-2">
               <Target className="w-5 h-5 text-teal-600" />
               <h2 className="text-base font-extrabold text-slate-900">
-                Care plan: {carePlan.condition}
+                {t('mr.carePlan')}: {carePlan.condition}
               </h2>
             </div>
           </div>
@@ -608,7 +610,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
             <input
               type="text"
-              placeholder="Search records"
+              placeholder={t('mr.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-teal-500"
@@ -659,9 +661,9 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
       {filteredRecords.length === 0 ? (
         <div className="bg-white rounded-3xl border border-dashed border-slate-200 p-12 text-center space-y-3">
           <FileText className="w-10 h-10 text-slate-600 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">No records yet</h3>
+          <h3 className="text-base font-bold text-slate-800">{t('mr.none')}</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {allRecords.length === 0 ? 'Scan a lab sheet, report or prescription to keep it here.' : 'Nothing matches your search.'}
+            {allRecords.length === 0 ? t('mr.noneHint') : t('mr.noMatch')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <button
@@ -669,14 +671,14 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm flex items-center space-x-1.5 transition-all"
             >
               <Camera className="w-4 h-4" />
-              <span>Scan / Upload Document</span>
+              <span>{t('mr.scanUpload')}</span>
             </button>
             {(isClinicianView || isAdmin) && (
               <button
                 onClick={() => setShowAddModal(true)}
                 className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-200 transition-all"
               >
-                Add Clinical Entry
+                {t('mr.addClinical')}
               </button>
             )}
           </div>
@@ -691,7 +693,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   <span>{monthYear}</span>
                 </span>
                 <div className="h-px bg-slate-200 flex-1" />
-                <span className="text-[11px] text-slate-500 font-semibold">{monthRecords.length} records</span>
+                <span className="text-[11px] text-slate-500 font-semibold">{t('mr.count', { n: monthRecords.length })}</span>
               </div>
 
               <div className="space-y-3">
@@ -730,12 +732,12 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                             {copyFeedbackId === entry.id ? (
                               <>
                                 <Check className="w-3 h-3 text-emerald-600" />
-                                <span className="text-emerald-600">Copied</span>
+                                <span className="text-emerald-600">{t('mr.copied')}</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3 h-3 text-slate-500" />
-                                <span>Copy</span>
+                                <span>{t('mr.copy')}</span>
                               </>
                             )}
                           </button>
@@ -752,7 +754,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold text-teal-800 flex items-center space-x-1.5">
                               <Camera className="w-3.5 h-3.5 text-teal-600" />
-                              <span>Scanned Medical Document</span>
+                              <span>{t('mr.scanned')}</span>
                             </span>
                             <button
                               type="button"
@@ -760,7 +762,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                               className="text-xs font-bold text-teal-700 hover:text-teal-900 flex items-center space-x-1"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              <span>View Full Size</span>
+                              <span>{t('mr.viewFull')}</span>
                             </button>
                           </div>
                           <div
@@ -785,7 +787,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                           <span>{entry.clinicBranch}</span>
                         </span>
                         <span className="font-mono text-[10px]">
-                          ✓ Verified
+                          ✓ {t('mr.verified')}
                         </span>
                       </div>
                     </div>
@@ -802,11 +804,11 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
                 <tr>
-                  <th className="p-3">Date</th>
-                  <th className="p-3">Category</th>
-                  <th className="p-3">Title / Summary</th>
-                  <th className="p-3">Clinician</th>
-                  <th className="p-3">Facility</th>
+                  <th className="p-3">{t('mr.date')}</th>
+                  <th className="p-3">{t('mr.category')}</th>
+                  <th className="p-3">{t('mr.titleSummary')}</th>
+                  <th className="p-3">{t('mr.clinician')}</th>
+                  <th className="p-3">{t('mr.facility')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -841,7 +843,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Document Clinical Record</h3>
+                <h3 className="text-base font-bold text-slate-900">{t('mr.docRecord')}</h3>
                 <p className="text-[11px] text-slate-500">Record for {patient.fullName}</p>
               </div>
               <button
@@ -854,26 +856,26 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Entry Category</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mr.entryCategory')}</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as any)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
                 >
-                  <option value="consultation">Doctor Consultation Note</option>
-                  <option value="lab">Laboratory / Diagnostic Report</option>
-                  <option value="medication">Prescription / Dispensing Order</option>
-                  <option value="condition">Condition Diagnosis & Care Plan</option>
-                  <option value="immunization">Vaccination / Immunization</option>
-                  <option value="allergy">Allergy Alert / Adverse Reaction</option>
+                  <option value="consultation">{t('mr.optConsult')}</option>
+                  <option value="lab">{t('mr.optLab')}</option>
+                  <option value="medication">{t('mr.optMed')}</option>
+                  <option value="condition">{t('mr.optCond')}</option>
+                  <option value="immunization">{t('mr.optImm')}</option>
+                  <option value="allergy">{t('mr.optAllergy')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Clinical Title / Assessment</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mr.clinTitle')}</label>
                 <input
                   type="text"
-                  placeholder="e.g. Routine Antenatal Review & Prescription"
+                  placeholder={t('mr.clinTitlePh')}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
@@ -882,10 +884,10 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Clinical Findings & Management Plan</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mr.findings')}</label>
                 <textarea
                   rows={4}
-                  placeholder="Detailed observations, vitals, lab values, prescribed regimens, and review date..."
+                  placeholder={t('mr.findingsPh')}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500"
@@ -895,7 +897,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Healthcare Professional</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mr.professional')}</label>
                   <input
                     type="text"
                     value={doctorName}
@@ -904,7 +906,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Professional Role</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mr.role')}</label>
                   <input
                     type="text"
                     value={doctorRole}
@@ -915,7 +917,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic Branch / Location</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mr.branch')}</label>
                 <input
                   type="text"
                   value={clinicBranch}
@@ -930,14 +932,14 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-extrabold text-xs shadow-md transition-all active:scale-95"
                 >
-                  {isSubmitting ? 'Saving...' : 'Save & Sign Entry'}
+                  {isSubmitting ? t('common.saving') : t('mr.saveSign')}
                 </button>
               </div>
             </form>
@@ -951,24 +953,24 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">VitaNova Patient Medical Summary</h3>
-                <p className="text-[11px] text-slate-500">Official Clinical Summary for {patient.fullName}</p>
+                <h3 className="text-base font-bold text-slate-900">{t('mr.summaryTitle')}</h3>
+                <p className="text-[11px] text-slate-500">{t('mr.summaryFor', { name: patient.fullName })}</p>
               </div>
               <button onClick={() => setShowExportModal(false)} className="text-slate-500 hover:text-slate-700 text-lg">✕</button>
             </div>
 
             <div className="space-y-4 text-xs text-slate-800">
               <div className="p-3 bg-slate-50 rounded-xl space-y-1">
-                <p><strong>Patient:</strong> {patient.fullName} (MRN: {patient.id})</p>
-                <p><strong>DOB / Sex:</strong> {patient.dateOfBirth} / {patient.sex}</p>
-                <p><strong>Blood Group:</strong> {patient.bloodGroup}</p>
-                <p><strong>Address:</strong> {patient.location}</p>
+                <p><strong>{t('mr.patientLbl')}</strong> {patient.fullName} (MRN: {patient.id})</p>
+                <p><strong>{t('mr.dobSexLbl')}</strong> {patient.dateOfBirth} / {patient.sex}</p>
+                <p><strong>{t('mr.bloodLbl')}</strong> {patient.bloodGroup}</p>
+                <p><strong>{t('mr.addressLbl')}</strong> {patient.location}</p>
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-900 mb-1">Clinical Record History ({allRecords.length} entries)</h4>
+                <h4 className="font-bold text-slate-900 mb-1">{t('mr.history', { n: allRecords.length })}</h4>
                 {allRecords.length === 0 ? (
-                  <p className="text-slate-500 italic">No entries recorded yet.</p>
+                  <p className="text-slate-500 italic">{t('mr.noEntries')}</p>
                 ) : (
                   <div className="divide-y divide-slate-100">
                     {allRecords.map((r) => (
@@ -978,7 +980,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                           <span className="text-slate-500 font-normal">{formatUgDate(r.timestamp)}</span>
                         </div>
                         <p className="text-slate-600">{r.description}</p>
-                        <p className="text-[10px] text-teal-600 font-medium">By {r.doctorName} • {r.clinicBranch}</p>
+                        <p className="text-[10px] text-teal-600 font-medium">{t('mr.by')} {r.doctorName} • {r.clinicBranch}</p>
                       </div>
                     ))}
                   </div>
@@ -991,7 +993,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                 onClick={() => window.print()}
                 className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-bold text-xs shadow-sm"
               >
-                Print / Save PDF
+                {t('mr.printPdf')}
               </button>
             </div>
           </div>
@@ -1008,8 +1010,8 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   <Camera className="w-5 h-5 text-teal-600" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Scan Medical Document</h3>
-                  <p className="text-xs text-slate-500">Capture or upload past lab sheets, reports & prescriptions</p>
+                  <h3 className="text-base font-extrabold text-slate-900">{t('mr.scanTitle')}</h3>
+                  <p className="text-xs text-slate-500">{t('mr.scanSub')}</p>
                 </div>
               </div>
               <button
@@ -1027,7 +1029,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               {/* Camera / File Upload Box */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Document Photo or Scan *
+                  {t('mr.photo')}
                 </label>
                 <label className="border-2 border-dashed border-teal-300 hover:border-teal-500 bg-teal-50/30 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all">
                   <input
@@ -1046,7 +1048,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                           className="max-h-48 w-auto mx-auto object-contain"
                         />
                       </div>
-                      <p className="text-[11px] font-bold text-teal-700">Tap to retake / change document</p>
+                      <p className="text-[11px] font-bold text-teal-700">{t('mr.retake')}</p>
                     </div>
                   ) : (
                     <div className="text-center space-y-1.5 py-3">
@@ -1054,7 +1056,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                         <Camera className="w-6 h-6" />
                       </div>
                       <p className="text-xs font-bold text-slate-900">
-                        Take Photo with Camera or Choose File
+                        {t('mr.takePhoto')}
                       </p>
                       <p className="text-[11px] text-slate-500">
                         JPEG, PNG, or scanned sheet
@@ -1067,12 +1069,12 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               {/* Title */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Document Title *
+                  {t('mr.docTitle')}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Previous Blood Test, Discharge Sheet, Ultrasound"
+                  placeholder={t('mr.docTitlePh')}
                   value={scanTitle}
                   onChange={(e) => setScanTitle(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
@@ -1083,24 +1085,24 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Document Category
+                    {t('mr.docCategory')}
                   </label>
                   <select
                     value={scanCategory}
                     onChange={(e) => setScanCategory(e.target.value as any)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium"
                   >
-                    <option value="lab">Lab Report</option>
-                    <option value="imaging">Scan / X-Ray / Imaging</option>
-                    <option value="medication">Prescription</option>
-                    <option value="consultation">Doctor Note / Discharge</option>
-                    <option value="condition">Diagnosis Summary</option>
+                    <option value="lab">{t('mr.labReport')}</option>
+                    <option value="imaging">{t('mr.imaging')}</option>
+                    <option value="medication">{t('mr.prescription')}</option>
+                    <option value="consultation">{t('mr.docNote')}</option>
+                    <option value="condition">{t('mr.diagSummary')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Document Date
+                    {t('mr.docDate')}
                   </label>
                   <input
                     type="date"
@@ -1114,7 +1116,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               {/* Facility / Doctor Origin */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Hospital, Clinic, or Doctor (optional)
+                  {t('mr.facilityOpt')}
                 </label>
                 <input
                   type="text"
@@ -1128,11 +1130,11 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
               {/* Notes */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Notes / Observations (optional)
+                  {t('mr.notesOpt')}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Any doctor comments or summary on this document..."
+                  placeholder={t('mr.notesPh')}
                   value={scanNotes}
                   onChange={(e) => setScanNotes(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-teal-500 font-medium resize-none"
@@ -1148,14 +1150,14 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
                   }}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={!scanPreviewUrl || !scanTitle.trim() || isScanning}
                   className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all active:scale-95 flex items-center space-x-1.5"
                 >
-                  {isScanning ? 'Saving...' : 'Save Document'}
+                  {isScanning ? t('common.saving') : t('mr.saveDoc')}
                 </button>
               </div>
             </form>
@@ -1170,14 +1172,14 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
             <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <span className="text-xs font-bold text-slate-900 flex items-center space-x-1.5">
                 <Camera className="w-4 h-4 text-teal-600" />
-                <span>Scanned Medical Document</span>
+                <span>{t('mr.scanned')}</span>
               </span>
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => window.print()}
                   className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
                 >
-                  Print
+                  {t('mr.print')}
                 </button>
                 <button
                   onClick={() => setViewingAttachmentUrl(null)}

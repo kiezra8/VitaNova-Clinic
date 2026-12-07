@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { HealthcareWorker } from '../../types';
+import { useLang } from '../../lib/i18n';
 import {
   sendCallSignal,
   subscribeToCallSignals,
@@ -106,6 +107,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   sessionId: propSessionId,
   onEnd
 }) => {
+  const { t: tr } = useLang();
   const [sessionId] = useState(
     () =>
       propSessionId ||
@@ -138,7 +140,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   const smallVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
 
-  const remoteName = userRole === 'doctor' ? callerName || 'Patient' : clinician.name;
+  const remoteName = userRole === 'doctor' ? callerName || tr('auth.patient') : clinician.name;
   const remoteAvatar = userRole === 'doctor' ? undefined : clinician.avatar;
   const isVideo = callType === 'video';
 
@@ -214,7 +216,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
         if (engineRef.current !== engine) return;
         if (s === 'failed') {
           reportDiagnostics('media-error', detail);
-          setErrorText(detail || 'The call could not be started.');
+          setErrorText(detail || tr('call.couldNotStart'));
           stopRingbackTone();
         }
         if (s === 'connected' && !everConnectedRef.current) {
@@ -266,7 +268,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       () => {
         if (isCaller) finish('noanswer', true, 2000);
         else {
-          setErrorText('Could not reach the other person. They may have hung up or lost their connection.');
+          setErrorText(tr('call.unreachable'));
           setStatus('failed');
         }
       },
@@ -283,8 +285,8 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
     const t = setTimeout(
       () => {
         const msg = everConnectedRef.current
-          ? 'The connection was lost. Check your internet and call again.'
-          : "Couldn't connect the call. One of the networks is blocking direct calls. Try switching between Wi-Fi and mobile data, then call again.";
+          ? tr('call.lost')
+          : tr('call.blocked');
         reportDiagnostics('connect-timeout', msg);
         engineRef.current?.hangup();
         stopRingbackTone();
@@ -429,23 +431,23 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
   const statusLabel = (() => {
     switch (status) {
       case 'starting':
-        return isVideo ? 'Starting camera…' : 'Starting microphone…';
+        return isVideo ? tr('call.startCam') : tr('call.startMic');
       case 'waiting':
-        return isCaller ? 'Ringing…' : 'Connecting…';
+        return isCaller ? tr('call.ringing') : tr('call.connecting');
       case 'connecting':
-        return 'Connecting…';
+        return tr('call.connecting');
       case 'connected':
         return fmt(durationSec);
       case 'reconnecting':
-        return 'Reconnecting…';
+        return tr('call.reconnecting');
       case 'declined':
-        return 'Call declined';
+        return tr('call.declined');
       case 'noanswer':
-        return 'No answer';
+        return tr('call.noAnswer');
       case 'ended':
-        return 'Call ended';
+        return tr('call.ended');
       case 'failed':
-        return 'Call failed';
+        return tr('call.failed');
     }
   })();
 
@@ -458,13 +460,13 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
           <div className="w-16 h-16 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-5">
             <AlertCircle className="w-8 h-8" />
           </div>
-          <h3 className="text-lg font-bold text-white mb-2">Call couldn't start</h3>
+          <h3 className="text-lg font-bold text-white mb-2">{tr('call.cantStart')}</h3>
           <p className="text-sm text-slate-300 leading-relaxed mb-8">{errorText}</p>
           <button
             onClick={() => finish('ended', true, 0)}
             className="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm"
           >
-            Close
+            {tr('common.close')}
           </button>
         </div>
       </div>
@@ -493,7 +495,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
       </div>
       <h2 className="text-2xl font-bold text-white mb-1.5">{remoteName}</h2>
       <p className="text-sm text-slate-300">
-        {isVideo && isConnectedLike && !remoteMedia.video ? 'Camera off' : statusLabel}
+        {isVideo && isConnectedLike && !remoteMedia.video ? tr('call.cameraOff') : statusLabel}
       </p>
     </div>
   );
@@ -554,7 +556,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
         >
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-white/70 mb-1">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>End-to-end encrypted</span>
+            <span>{tr('call.encrypted')}</span>
           </div>
           <h2 className="text-lg font-bold text-white drop-shadow">{remoteName}</h2>
           <p className="text-sm text-white/85 drop-shadow">{statusLabel}</p>
@@ -569,7 +571,7 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
             setSwapped((v) => !v);
           }}
           className="absolute right-4 top-[max(calc(env(safe-area-inset-top)+5.5rem),6.5rem)] w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl bg-slate-800 z-10"
-          title="Tap to swap"
+          title={tr('call.swap')}
         >
           <video
             ref={smallVideoRef}
@@ -617,30 +619,30 @@ export const VideoCallModal: React.FC<VideoCallModalProps> = ({
         }`}
       >
         {isVideo && (
-          <button onClick={flipCamera} className={ctrlBtn(true)} title="Switch camera">
+          <button onClick={flipCamera} className={ctrlBtn(true)} title={tr('call.flip')}>
             <SwitchCamera className="w-6 h-6" />
           </button>
         )}
         {isVideo && (
-          <button onClick={toggleCam} className={ctrlBtn(camOn)} title={camOn ? 'Turn camera off' : 'Turn camera on'}>
+          <button onClick={toggleCam} className={ctrlBtn(camOn)} title={camOn ? tr('call.camOff') : tr('call.camOn')}>
             {camOn ? <VideoIcon className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
           </button>
         )}
         <button
           onClick={() => setSpeakerOn((v) => !v)}
           className={ctrlBtn(!speakerOn)}
-          title={speakerOn ? 'Loudspeaker on' : 'Loudspeaker off'}
+          title={speakerOn ? tr('call.speakerOn') : tr('call.speakerOff')}
           aria-pressed={speakerOn}
         >
           {speakerOn ? <Volume2 className="w-6 h-6" /> : <Volume1 className="w-6 h-6" />}
         </button>
-        <button onClick={toggleMic} className={ctrlBtn(micOn)} title={micOn ? 'Mute' : 'Unmute'}>
+        <button onClick={toggleMic} className={ctrlBtn(micOn)} title={micOn ? tr('call.mute') : tr('call.unmute')}>
           {micOn ? <Mic className="w-6 h-6" /> : <MicOff className="w-6 h-6" />}
         </button>
         <button
           onClick={handleHangupClick}
           className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-90 flex items-center justify-center shadow-lg shadow-rose-600/40 transition-all"
-          title="End call"
+          title={tr('call.end')}
         >
           <PhoneOff className="w-7 h-7 text-white" />
         </button>

@@ -15,7 +15,8 @@ import {
   UserPlus,
   Trash2,
   MessageCircle,
-  Shield
+  Shield,
+  CalendarDays
 } from 'lucide-react';
 
 export type NavTab =
@@ -34,7 +35,8 @@ export type NavTab =
   | 'emergency'
   | 'fitness'
   | 'clinician_portal'
-  | 'admin';
+  | 'admin'
+  | 'appointments';
 
 interface NavigationProps {
   activeTab: NavTab;
@@ -186,7 +188,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               <button
                 onClick={closeMore}
                 className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200"
-                aria-label="Close"
+                aria-label={t('common.close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -201,8 +203,8 @@ export const Navigation: React.FC<NavigationProps> = ({
                       <Stethoscope className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{loggedInDoctorName || 'Doctor'}</p>
-                      <p className="text-[11px] text-emerald-700">Signed in as doctor</p>
+                      <p className="text-sm font-bold text-slate-900 truncate">{loggedInDoctorName || t('acc.doctor')}</p>
+                      <p className="text-[11px] text-emerald-700">{t('acc.signedInDoctor')}</p>
                     </div>
                   </div>
                   <button
@@ -223,7 +225,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                       <User className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{currentPatientName || 'Patient'}</p>
+                      <p className="text-sm font-bold text-slate-900 truncate">{currentPatientName || t('auth.patient')}</p>
                       <p className="text-[11px] text-teal-700">{t('acc.signedIn')}</p>
                     </div>
                   </div>
@@ -258,6 +260,29 @@ export const Navigation: React.FC<NavigationProps> = ({
               )}
 
               <div className="pt-2" />
+
+              {/* Appointments */}
+              <button
+                onClick={() => {
+                  handleTabClick('appointments');
+                  setConfirmDelete(false);
+                }}
+                className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
+                  activeTab === 'appointments'
+                    ? 'bg-teal-50 border-teal-300'
+                    : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600">
+                    <CalendarDays className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-sm font-bold text-slate-900">{t('ap.title')}</span>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
+              </button>
 
               {/* Medical Records */}
               <button
@@ -296,7 +321,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600">
                       <Shield className="w-5 h-5" />
                     </div>
-                    <span className="text-sm font-bold text-slate-900">Admin Dashboard</span>
+                    <span className="text-sm font-bold text-slate-900">{t('acc.admin')}</span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
                 </button>
