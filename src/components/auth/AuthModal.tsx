@@ -14,6 +14,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { db } from '../../lib/db';
+import { useLang } from '../../lib/i18n';
 import { signInDoctor, signOutDoctor, fetchClinicianByEmail, signInPatient, signUpPatient, savePatientProfile } from '../../lib/supabase';
 import { PatientProfile, HealthcareWorker } from '../../types';
 
@@ -38,6 +39,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onDoctorLogin,
   onRegisterDoctor
 }) => {
+  const { t } = useLang();
   const [role, setRole] = useState<'patient' | 'doctor'>(initialRole);
   const [action, setAction] = useState<'signin' | 'signup'>(initialAction);
 
@@ -305,7 +307,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }`}
           >
             <User className="w-3.5 h-3.5" />
-            <span>Patient</span>
+            <span>{t('auth.patient')}</span>
           </button>
           <button
             type="button"
@@ -321,7 +323,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
-            <span>Staff</span>
+            <span>{t('auth.staff')}</span>
           </button>
         </div>
 
@@ -331,11 +333,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <h3 className="text-base font-extrabold text-slate-900">
               {role === 'doctor'
                 ? action === 'signin'
-                  ? 'Doctor Sign In'
-                  : 'Register New Doctor'
+                  ? t('auth.signIn')
+                  : t('auth.create')
                 : action === 'signin'
-                ? 'Sign In'
-                : 'Create Account'}
+                ? t('auth.signIn')
+                : t('auth.create')}
             </h3>
           </div>
 
@@ -350,7 +352,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 action === 'signin' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
-              Sign In
+              {t('acc.signIn')}
             </button>
             <button
               type="button"
@@ -362,7 +364,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 action === 'signup' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
-              Sign Up
+              {t('acc.signUp')}
             </button>
           </div>
         </div>
@@ -403,7 +405,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-slate-900">
-                  {role === 'doctor' ? 'Doctor Profile Photo' : 'Profile Photo'}
+                  {t('auth.photo')}
                 </p>
                 <button
                   type="button"
@@ -411,7 +413,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="mt-1.5 inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[10px] font-semibold text-teal-700 hover:bg-slate-200"
                 >
                   <Upload className="w-3 h-3" />
-                  <span>Choose photo</span>
+                  <span>{t('auth.choosePhoto')}</span>
                 </button>
               </div>
             </div>
@@ -421,7 +423,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {action === 'signup' && (
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                {role === 'doctor' ? 'Full Doctor Name (e.g. Dr. Jane Kigozi)' : 'Full Name'}
+                {t('auth.fullName')}
               </label>
               <input
                 type="text"
@@ -463,7 +465,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Email Input */}
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-              Email
+              {t('auth.email')}
             </label>
             <div className="relative">
               <Mail className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
@@ -481,7 +483,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Phone Number (Sign up or patient sign in) */}
           {action === 'signup' && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Phone Number</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.phone')}</label>
               <div className="relative">
                 <Phone className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
                 <input
@@ -499,7 +501,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {role === 'patient' && action === 'signup' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Blood Group</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.bloodGroup')}</label>
                 <select
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value as any)}
@@ -516,7 +518,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Location / District</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.location')}</label>
                 <input
                   type="text"
                   value={location}
@@ -530,7 +532,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Password Input */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Password</label>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.password')}</label>
             <div className="relative">
               <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
               <input
@@ -568,17 +570,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {loading ? (
               <>
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Please wait…</span>
+                <span>{t('auth.wait')}</span>
               </>
             ) : (
               <span>
                 {role === 'doctor'
                   ? action === 'signin'
-                    ? 'Sign In'
-                    : 'Register'
+                    ? t('auth.signIn')
+                    : t('auth.create')
                   : action === 'signin'
-                  ? 'Sign In'
-                  : 'Create Account'}
+                  ? t('auth.signIn')
+                  : t('auth.create')}
               </span>
             )}
           </button>

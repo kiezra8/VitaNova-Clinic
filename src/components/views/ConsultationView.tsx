@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { canCall } from '../../lib/staff';
+import { useLang } from '../../lib/i18n';
 import {
   Video,
   Phone,
@@ -142,6 +143,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
   directChatClinician = null,
   defaultTab = 'directory'
 }) => {
+  const { t } = useLang();
   const [viewTab, setViewTab] = useState<ViewTab>(directChatClinician ? 'chats' : defaultTab);
   const [selectedClinician, setSelectedClinician] = useState<HealthcareWorker | null>(directChatClinician);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -570,7 +572,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={isStaff ? 'Search chats' : 'Search doctor or specialty'}
+          placeholder={isStaff ? t('cd.searchChats') : t('cd.search')}
           className="w-full bg-slate-100 rounded-full pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
         />
       </div>
@@ -580,8 +582,8 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
           {/* Specialty filter */}
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar">
             {[
-              { id: 'all', label: 'All' },
-              { id: 'general', label: 'General Doctor' },
+              { id: 'all', label: t('cd.all') },
+              { id: 'general', label: t('cd.general') },
               ...specialties.map((sp) => ({ id: sp, label: sp }))
             ].map((f) => (
               <button
@@ -600,9 +602,9 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
           {/* Doctors */}
           <div>
-            <h2 className="text-base font-bold text-slate-900 mb-2">Doctors</h2>
+            <h2 className="text-base font-bold text-slate-900 mb-2">{t('cd.doctors')}</h2>
             {doctorList.length === 0 ? (
-              <p className="text-sm text-slate-500 py-6 text-center">No doctor found.</p>
+              <p className="text-sm text-slate-500 py-6 text-center">{t('cd.noDoctors')}</p>
             ) : (
               <div className="divide-y divide-slate-100">
                 {doctorList.map((doc) => (
@@ -647,9 +649,9 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
       {/* Chats */}
       <div>
-        <h2 className="text-base font-bold text-slate-900 mb-1">Chats</h2>
+        <h2 className="text-base font-bold text-slate-900 mb-1">{t('cd.chats')}</h2>
         {visibleChats.length === 0 ? (
-          <p className="text-sm text-slate-500 py-6 text-center">No chats yet.</p>
+          <p className="text-sm text-slate-500 py-6 text-center">{t('cd.noChats')}</p>
         ) : (
           <div>{visibleChats.map(chatRow)}</div>
         )}
@@ -807,7 +809,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         type="text"
                         value={chatDraft}
                         onChange={(e) => setChatDraft(e.target.value)}
-                        placeholder="Message"
+                        placeholder={t('cd.message')}
                         className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-teal-500"
                       />
                       <button

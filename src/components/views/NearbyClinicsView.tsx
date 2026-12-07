@@ -24,6 +24,7 @@ import {
 } from '../../lib/supabase';
 import { ClinicMap, MapPoint } from './ClinicMap';
 import { SmartImage } from '../ui/SmartImage';
+import { useLang } from '../../lib/i18n';
 
 interface NearbyClinicsViewProps {
   isAdmin?: boolean;
@@ -49,6 +50,7 @@ const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toF
 type Coords = { lat: number; lng: number; accuracy?: number };
 
 export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = false, onOpenAdminChat }) => {
+  const { t } = useLang();
   const [clinics, setClinics] = useState<NearbyClinic[]>(getCachedClinics);
   const [user, setUser] = useState<Coords | null>(null);
   const [placeName, setPlaceName] = useState<string | null>(null);
@@ -107,34 +109,80 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
     }
   }, []);
 
-  const locate = useCallback(
-    (silent = false) => {
-      if (!navigator.geolocation) {
-        if (!silent) setGeoError('Location is not available on this device.');
-        return;
-      }
-      setLocating(true);
-      setGeoError(null);
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const c = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
-          setUser(c);
-          setLocating(false);
-          lookupPlace(c.lat, c.lng);
-        },
-        () => {
-          setLocating(false);
-          if (!silent) setGeoError('Location is off. Allow location for this site to see the clinics closest to you.');
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
-      );
+  const watchRef = useRef<number | null>(null);
+  const stopTimerRef = useRef<number | null>(null);
+  const lastLookupRef = useRef<{ lat: number; lng: number } | null>(null);
+  const [pickingMe, setPickingMe] = useState(false);
+
+  const stopWatching = useCallback(() => {
+    if (watchRef.current !== null) navigator.geolocation?.clearWatch(watchRef.current);
+    if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+    watchRef.current = null;
+    stopTimerRef.current = null;
+    setLocating(false);
+  }, []);
+
+  const placeLookup = useCallback(
+    (lat: number, lng: number) => {
+      const last = lastLookupRef.current;
+      // Only look the area name up again if the position moved noticeably
+      if (last && distanceKm(last.lat, last.lng, lat, lng) < 0.15) return;
+      lastLookupRef.current = { lat, lng };
+      lookupPlace(lat, lng);
     },
     [lookupPlace]
   );
 
+  // Phones give a rough fix first (Wi-Fi / mobile network) and a precise GPS fix a few seconds later.
+  // Keep listening for up to 25 s and always show the most accurate reading.
+  const locate = useCallback(
+    (silent = false) => {
+      if (!navigator.geolocation) {
+        if (!silent) setGeoError(t('nc.locationOff'));
+        return;
+      }
+      stopWatching();
+      setPickingMe(false);
+      setLocating(true);
+      setGeoError(null);
+      let best = Infinity;
+      watchRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          const acc = pos.coords.accuracy || 9999;
+          if (acc >= best) return;
+          best = acc;
+          const c = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: acc };
+          setUser(c);
+          placeLookup(c.lat, c.lng);
+          if (acc <= 25) stopWatching(); // good enough
+        },
+        () => {
+          stopWatching();
+          if (!silent) setGeoError(t('nc.locationOff'));
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+      stopTimerRef.current = window.setTimeout(stopWatching, 25000);
+    },
+    [placeLookup, stopWatching, t]
+  );
+
   useEffect(() => {
     locate(true);
-  }, [locate]);
+    return stopWatching;
+  }, [locate, stopWatching]);
+
+  // Let the person correct their spot by tapping the map
+  const setMyPlace = useCallback(
+    (lat: number, lng: number) => {
+      stopWatching();
+      setPickingMe(false);
+      setUser({ lat, lng });
+      lastLookupRef.current = null;
+      placeLookup(lat, lng);
+    },
+    [placeLookup, stopWatching]
+  );
 
   const withDistance = useMemo(() => {
     const list = clinics.map((c) => ({
@@ -248,7 +296,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Nearby Clinics</h1>
+        <h1 className="text-xl font-bold">{t('nc.title')}</h1>
         {isAdmin && (
           <button
             onClick={() => openForm()}
@@ -266,24 +314,47 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
           user={user}
           points={points}
           onPointClick={scrollToClinic}
+          onPick={pickingMe ? setMyPlace : undefined}
           className="w-full h-64 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 z-0"
         />
         <button
           onClick={() => locate()}
           className="absolute bottom-3 right-3 z-[500] w-11 h-11 rounded-full bg-white shadow-md border border-slate-200 flex items-center justify-center text-blue-600"
-          title="Show my location"
+          title={t('nc.showLocation')}
         >
           <LocateFixed className={`w-5 h-5 ${locating ? 'animate-pulse' : ''}`} />
         </button>
       </div>
 
       {/* Where you are */}
-      {user ? (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="w-3 h-3 rounded-full bg-blue-600 ring-4 ring-blue-100 shrink-0" />
-          <span className="text-slate-700">
-            You are in <span className="font-semibold text-slate-900">{placeName || 'your current area'}</span>
-          </span>
+      {pickingMe ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-sm text-blue-800">
+          <span>{t('nc.tapMap')}</span>
+          <button onClick={() => setPickingMe(false)} className="font-semibold">
+            {t('common.cancel')}
+          </button>
+        </div>
+      ) : user ? (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="w-3 h-3 rounded-full bg-blue-600 ring-4 ring-blue-100 shrink-0" />
+            <span className="text-slate-700 flex-1 min-w-0">
+              {t('nc.youAreIn')} <span className="font-semibold text-slate-900">{placeName || t('nc.yourArea')}</span>
+              {user.accuracy !== undefined && (
+                <span className="text-slate-500">
+                  {' '}
+                  · ±{user.accuracy < 1000 ? `${Math.round(user.accuracy)} m` : `${(user.accuracy / 1000).toFixed(1)} km`}
+                </span>
+              )}
+            </span>
+          </div>
+          {locating && <p className="text-xs text-slate-500">{t('nc.improving')}</p>}
+          {!locating && user.accuracy !== undefined && user.accuracy > 150 && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">{t('nc.rough')}</p>
+          )}
+          <button onClick={() => setPickingMe(true)} className="text-xs font-semibold text-blue-600">
+            {t('nc.notRight')}
+          </button>
         </div>
       ) : (
         <button
@@ -292,7 +363,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
           className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center gap-2"
         >
           <LocateFixed className="w-5 h-5" />
-          {locating ? 'Finding you…' : 'Show my location'}
+          {locating ? t('nc.finding') : t('nc.showLocation')}
         </button>
       )}
       {geoError && (
@@ -304,7 +375,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search clinic or area"
+          placeholder={t('nc.search')}
           className="w-full bg-slate-100 rounded-xl pl-10 pr-9 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
         />
         {search && (
@@ -314,10 +385,10 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
         )}
       </div>
 
-      <h2 className="font-semibold">{user ? 'Closest VitaNova clinics' : 'VitaNova clinics'}</h2>
+      <h2 className="font-semibold">{user ? t('nc.closest') : t('nc.all')}</h2>
 
       {shown.length === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500">No clinics found.</p>
+        <p className="py-10 text-center text-sm text-slate-500">{t('nc.none')}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {shown.map((c) => {
@@ -351,7 +422,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
                       </span>
                     )}
                     {nearest && (
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white shadow-sm">Near you</span>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white shadow-sm">{t('nc.nearYou')}</span>
                     )}
                   </div>
                   {isAdmin && (
@@ -386,7 +457,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
                       className="py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center justify-center gap-1"
                     >
                       <Navigation className="w-4 h-4" />
-                      Go
+                      {t('nc.go')}
                     </a>
                     {c.phone ? (
                       <a
@@ -394,7 +465,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
                         className="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold flex items-center justify-center gap-1"
                       >
                         <Phone className="w-4 h-4" />
-                        Call
+                        {t('nc.call')}
                       </a>
                     ) : (
                       <span />
@@ -404,7 +475,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
                       className="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold flex items-center justify-center gap-1"
                     >
                       <MessageSquare className="w-4 h-4" />
-                      Text
+                      {t('act.text')}
                     </button>
                   </div>
                 </div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { PhoneCall, MapPin, ShieldAlert } from 'lucide-react';
+import { useLang } from '../../lib/i18n';
 
 interface EmergencyViewProps {
   networkState?: string;
@@ -8,6 +9,7 @@ interface EmergencyViewProps {
 }
 
 export const EmergencyView: React.FC<EmergencyViewProps> = ({ nextOfKinName, nextOfKinPhone }) => {
+  const { t } = useLang();
   const kinPhone = (nextOfKinPhone || '').replace(/\s+/g, '');
 
   const shareLocation = () => {
@@ -30,29 +32,29 @@ export const EmergencyView: React.FC<EmergencyViewProps> = ({ nextOfKinName, nex
     <div className="max-w-md mx-auto space-y-4 pb-24 text-slate-900">
       <div className="flex items-center gap-2">
         <ShieldAlert className="w-6 h-6 text-red-600" />
-        <h1 className="text-xl font-bold">Emergency</h1>
+        <h1 className="text-xl font-bold">{t('em.title')}</h1>
       </div>
 
       <a href="tel:999" className={`${btn} bg-red-600 hover:bg-red-700 text-white`}>
         <PhoneCall className="w-5 h-5" />
-        Call 999
+        {t('em.call999')}
       </a>
 
       <a href="tel:112" className={`${btn} bg-white border-2 border-red-600 text-red-700`}>
         <PhoneCall className="w-5 h-5" />
-        Call 112
+        {t('em.call112')}
       </a>
 
       {kinPhone && (
         <a href={`tel:${kinPhone}`} className={`${btn} bg-white border border-slate-200 text-slate-800`}>
           <PhoneCall className="w-5 h-5 text-teal-600" />
-          Call {nextOfKinName || 'next of kin'}
+          {t('em.callKin', { name: nextOfKinName || t('em.nextOfKin') })}
         </a>
       )}
 
       <button onClick={shareLocation} className={`${btn} bg-white border border-slate-200 text-slate-800`}>
         <MapPin className="w-5 h-5 text-teal-600" />
-        Share my location
+        {t('em.share')}
       </button>
     </div>
   );

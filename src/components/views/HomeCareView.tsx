@@ -10,6 +10,7 @@ import {
   MessageCircle
 } from 'lucide-react';
 import { HomeCareRequest, HealthcareWorker } from '../../types';
+import { useLang } from '../../lib/i18n';
 
 interface HomeCareViewProps {
   requests: HomeCareRequest[];
@@ -28,6 +29,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
   clinicians = [],
   onOpenAdminChat
 }) => {
+  const { t } = useLang();
   const [selectedVisitForDocumentation, setSelectedVisitForDocumentation] = useState<HomeCareRequest | null>(null);
   const [visitNotes, setVisitNotes] = useState<string>('');
   const [signatureDone, setSignatureDone] = useState<boolean>(false);
@@ -64,18 +66,18 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
   const physioCount = alliedWorkers.filter(w => (w.profession || '').toLowerCase().includes('physio')).length;
 
   const categories: { id: 'all' | 'Nurse' | 'Nanny' | 'Midwife' | 'Physiotherapist'; label: string; icon: React.FC<{ className?: string }>; count: number }[] = [
-    { id: 'all', label: 'All Staff', icon: HeartPulse, count: alliedWorkers.length },
-    { id: 'Nurse', label: 'Nurses', icon: UserCheck, count: nurseCount },
-    { id: 'Nanny', label: 'Nannies', icon: Baby, count: alliedWorkers.filter((w) => (w.profession || '').toLowerCase().includes('nann')).length },
-    { id: 'Midwife', label: 'Midwives', icon: Baby, count: midwifeCount },
-    { id: 'Physiotherapist', label: 'Physiotherapists', icon: Activity, count: physioCount },
+    { id: 'all', label: t('hc.allStaff'), icon: HeartPulse, count: alliedWorkers.length },
+    { id: 'Nurse', label: t('staff.nurses'), icon: UserCheck, count: nurseCount },
+    { id: 'Nanny', label: t('staff.nannies'), icon: Baby, count: alliedWorkers.filter((w) => (w.profession || '').toLowerCase().includes('nann')).length },
+    { id: 'Midwife', label: t('staff.midwives'), icon: Baby, count: midwifeCount },
+    { id: 'Physiotherapist', label: t('staff.physios'), icon: Activity, count: physioCount },
   ];
 
   return (
     <div className="space-y-6 pb-20 bg-white min-h-screen">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-xl font-bold text-slate-900">Home Care</h1>
+        <h1 className="text-xl font-bold text-slate-900">{t('hc.title')}</h1>
       </div>
 
       {/* Category Filter Buttons */}
@@ -161,7 +163,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
                     className="w-full py-2.5 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 active:scale-95 text-white font-bold text-xs flex items-center justify-center space-x-1.5 shadow-sm shadow-teal-500/25 transition-all"
                   >
                     <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Book via Chat</span>
+                    <span>{t('act.text')}</span>
                   </button>
                 </div>
               </div>

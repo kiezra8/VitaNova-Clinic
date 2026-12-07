@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLang, TKey } from '../../lib/i18n';
 import {
   Home,
   UserCheck,
@@ -52,13 +53,13 @@ interface NavigationProps {
 }
 
 // Signed-in doctors, health workers and the admin get "Chat" instead of "Call Doctor"
-const buildMainTabs = (isStaff: boolean): { id: NavTab; label: string; icon: any }[] => [
-  { id: 'home', label: 'Home', icon: Home },
+const buildMainTabs = (isStaff: boolean, t: (k: TKey) => string): { id: NavTab; label: string; icon: any }[] => [
+  { id: 'home', label: t('nav.home'), icon: Home },
   isStaff
-    ? { id: 'consultation', label: 'Chat', icon: MessageCircle }
-    : { id: 'consultation', label: 'Call Doctor', icon: UserCheck },
-  { id: 'family', label: 'Nearby Clinics', icon: Building2 },
-  { id: 'watch', label: 'Care Watch', icon: Watch }
+    ? { id: 'consultation', label: t('nav.chat'), icon: MessageCircle }
+    : { id: 'consultation', label: t('nav.callDoctor'), icon: UserCheck },
+  { id: 'family', label: t('nav.nearby'), icon: Building2 },
+  { id: 'watch', label: t('nav.watch'), icon: Watch }
 ];
 
 export const Navigation: React.FC<NavigationProps> = ({
@@ -75,6 +76,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   onPatientLogout,
   onPatientDeleteAccount
 }) => {
+  const { t } = useLang();
   const [isMoreOpen, setIsMoreOpen] = useState<boolean>(false);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
 
@@ -93,7 +95,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     setConfirmDelete(false);
   };
 
-  const mainTabs = buildMainTabs(isDoctorLoggedIn || isAdmin);
+  const mainTabs = buildMainTabs(isDoctorLoggedIn || isAdmin, t);
   const mainIds = mainTabs.map((t) => t.id);
   const isMoreActive = !mainIds.includes(activeTab);
 
@@ -128,7 +130,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               }`}
             >
               <Menu className="w-4 h-4" />
-              <span>More</span>
+              <span>{t('nav.more')}</span>
             </button>
           </div>
         </div>
@@ -160,7 +162,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             }`}
           >
             <Menu className="w-5 h-5" />
-            <span className="text-[10px] font-medium">More</span>
+            <span className="text-[10px] font-medium">{t('nav.more')}</span>
           </button>
         </div>
       </div>
@@ -179,7 +181,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img src="/logo-emblem.png" alt="" className="w-8 h-8 object-contain" />
-                <h3 className="text-base font-extrabold text-slate-900">More</h3>
+                <h3 className="text-base font-extrabold text-slate-900">{t('nav.more')}</h3>
               </div>
               <button
                 onClick={closeMore}
@@ -211,7 +213,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-rose-600 text-xs font-semibold shrink-0"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    Sign out
+                    {t('acc.signOut')}
                   </button>
                 </div>
               ) : isPatientLoggedIn ? (
@@ -222,7 +224,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">{currentPatientName || 'Patient'}</p>
-                      <p className="text-[11px] text-teal-700">Signed in</p>
+                      <p className="text-[11px] text-teal-700">{t('acc.signedIn')}</p>
                     </div>
                   </div>
                   <button
@@ -233,7 +235,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-rose-600 text-xs font-semibold shrink-0"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    Sign out
+                    {t('acc.signOut')}
                   </button>
                 </div>
               ) : (
@@ -243,14 +245,14 @@ export const Navigation: React.FC<NavigationProps> = ({
                     className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold"
                   >
                     <User className="w-4 h-4" />
-                    Sign In
+                    {t('acc.signIn')}
                   </button>
                   <button
                     onClick={() => openAuth('patient', 'signup')}
                     className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold border border-slate-200"
                   >
                     <UserPlus className="w-4 h-4" />
-                    Sign Up
+                    {t('acc.signUp')}
                   </button>
                 </div>
               )}
@@ -274,7 +276,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                     <FileText className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <span className="text-sm font-bold text-slate-900">Medical Records</span>
+                    <span className="text-sm font-bold text-slate-900">{t('acc.records')}</span>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
@@ -304,17 +306,16 @@ export const Navigation: React.FC<NavigationProps> = ({
               {isPatientLoggedIn && !isDoctorLoggedIn && onPatientDeleteAccount && (
                 confirmDelete ? (
                   <div className="p-3 rounded-2xl border border-red-200 bg-red-50 space-y-2.5">
-                    <p className="text-sm font-bold text-red-700">Delete your account?</p>
+                    <p className="text-sm font-bold text-red-700">{t('acc.deleteTitle')}</p>
                     <p className="text-[12px] text-red-700/90">
-                      Your profile, vitals, medical records, care plans and home visits will be permanently
-                      deleted from this device. This cannot be undone.
+                      {t('acc.deleteText')}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         onClick={() => setConfirmDelete(false)}
                         className="py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold"
                       >
-                        Cancel
+                        {t('common.cancel')}
                       </button>
                       <button
                         onClick={async () => {
@@ -323,7 +324,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                         }}
                         className="py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold"
                       >
-                        Delete
+                        {t('common.delete')}
                       </button>
                     </div>
                   </div>
@@ -336,7 +337,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                       <Trash2 className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-sm font-bold text-red-600">Delete Account</span>
+                      <span className="text-sm font-bold text-red-600">{t('acc.delete')}</span>
                     </div>
                   </button>
                 )

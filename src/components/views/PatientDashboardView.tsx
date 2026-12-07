@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { SmartImage } from '../ui/SmartImage';
 import { fetchHomeContent, getCachedHomeContent } from '../../lib/homeContent';
 import { canCall } from '../../lib/staff';
+import { useLang, translate, TKey } from '../../lib/i18n';
+import { DEFAULT_SERVICES } from '../../lib/homeContent';
 import {
   Calendar,
   Clock,
@@ -44,6 +46,10 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
   onRequestHomeCare,
   isAdmin = false
 }) => {
+  const { t } = useLang();
+  // Built-in words are translated; words the admin typed in are shown as written
+  const localize = (text: string, key: string) =>
+    text === translate('en', key as TKey) ? t(key as TKey) : text;
   // ── Carousel Slides & service cards (admin can change them) ─────────
   const SLIDE_TABS: Record<string, NavTab> = {
     'call-doctor': 'consultation',
@@ -59,7 +65,13 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     window.addEventListener('vitanova-home-content', onChange);
     return () => window.removeEventListener('vitanova-home-content', onChange);
   }, []);
-  const carouselSlides = homeContent.slides.map((sl) => ({ ...sl, focus: sl.focus || 'center', tab: SLIDE_TABS[sl.id] || ('home' as NavTab) }));
+  const carouselSlides = homeContent.slides.map((sl) => ({
+    ...sl,
+    label: localize(sl.label, `slide.${sl.id}.label`),
+    subtitle: localize(sl.subtitle, `slide.${sl.id}.subtitle`),
+    focus: sl.focus || 'center',
+    tab: SLIDE_TABS[sl.id] || ('home' as NavTab)
+  }));
 
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -72,7 +84,10 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     return () => clearInterval(interval);
   }, [isPaused, carouselSlides.length]);
 
-  const clinicServices = homeContent.services.map((sv) => ({ ...sv, tab: sv.id as NavTab }));
+  const clinicServices = homeContent.services.map((sv) => {
+    const builtIn = DEFAULT_SERVICES.find((d) => d.id === sv.id)?.title;
+    return { ...sv, title: sv.title === builtIn ? t(`svc.${sv.id}` as TKey) : sv.title, tab: sv.id as NavTab };
+  });
 
   // ── Category Option: Doctors, Nurses, Midwives, Physios ─────────────
   const [selectedStaffCategory, setSelectedStaffCategory] = useState<'doctors' | 'nurses' | 'nannies' | 'midwives' | 'physios'>('doctors');
@@ -228,7 +243,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center space-x-2">
-            <h2 className="text-lg font-extrabold text-emerald-700 tracking-tight">Our Services</h2>
+            <h2 className="text-lg font-extrabold text-emerald-700 tracking-tight">{t('home.services')}</h2>
           </div>
         </div>
 
@@ -264,11 +279,11 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
         <div className="flex items-center justify-between flex-wrap gap-2 px-0.5">
           <div className="flex items-center space-x-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200 max-w-full overflow-x-auto no-scrollbar">
             {[
-              { id: 'doctors' as const, label: 'Doctors' },
-              { id: 'nurses' as const, label: 'Nurses' },
-              { id: 'nannies' as const, label: 'Nannies' },
-              { id: 'midwives' as const, label: 'Midwives' },
-              { id: 'physios' as const, label: 'Physios' }
+              { id: 'doctors' as const, label: t('staff.doctors') },
+              { id: 'nurses' as const, label: t('staff.nurses') },
+              { id: 'nannies' as const, label: t('staff.nannies') },
+              { id: 'midwives' as const, label: t('staff.midwives') },
+              { id: 'physios' as const, label: t('staff.physios') }
             ].map((tab) => {
               const isSelected = selectedStaffCategory === tab.id;
               return (
@@ -289,7 +304,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           </div>
 
           <span className="text-xs font-semibold text-slate-500">
-            {filteredStaff.length} Available
+            {t('staff.available', { n: filteredStaff.length })}
           </span>
         </div>
 
@@ -317,7 +332,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                 </div>
                 <div className="absolute bottom-2 left-2 z-10 flex items-center space-x-1.5 bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded-full">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[10px] font-bold text-white">Available</span>
+                  <span className="text-[10px] font-bold text-white">{t('staff.availableBadge')}</span>
                 </div>
               </div>
 
@@ -345,7 +360,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                   className="py-2 px-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 active:scale-95 text-teal-700 font-bold text-xs border border-teal-200 flex items-center justify-center space-x-1 transition-all"
                 >
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                  <span>Text</span>
+                  <span>{t('act.text')}</span>
                 </button>
                 {canCall(worker) && (
                   <>
@@ -355,7 +370,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                       className="py-2 px-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 active:scale-95 text-teal-700 font-bold text-xs border border-teal-200 flex items-center justify-center space-x-1 transition-all"
                     >
                       <Phone className="w-3.5 h-3.5 shrink-0" />
-                      <span>Voice</span>
+                      <span>{t('act.voice')}</span>
                     </button>
                     <button
                       type="button"
@@ -363,7 +378,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                       className="py-2 px-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center space-x-1 shadow-sm transition-all"
                     >
                       <Video className="w-3.5 h-3.5 shrink-0" />
-                      <span>Video</span>
+                      <span>{t('act.video')}</span>
                     </button>
                   </>
                 )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Watch, Bluetooth, BluetoothOff, Heart, Battery, Plus, CheckCircle2 } from 'lucide-react';
 import { VitalRecord } from '../../types';
+import { useLang } from '../../lib/i18n';
 
 interface HealthWatchViewProps {
   patientId: string;
@@ -24,6 +25,7 @@ const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vitals, onAddVital }) => {
+  const { t } = useLang();
   const bluetoothSupported = typeof navigator !== 'undefined' && !!(navigator as any).bluetooth;
 
   const [deviceName, setDeviceName] = useState<string | null>(null);
@@ -87,7 +89,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
       }
     } catch (e: any) {
       if (e?.name !== 'NotFoundError') {
-        setError('Could not connect. Make sure heart-rate sharing is on in your watch, then try again.');
+        setError(t('cw.connectError'));
       }
     } finally {
       setConnecting(false);
@@ -116,7 +118,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
   const saveLive = async () => {
     if (!liveHr) return;
     await onAddVital({ ...baseVital(), heartRate: liveHr, notes: `From ${deviceName}` });
-    flash('Heart rate saved');
+    flash(t('cw.hrSaved'));
   };
 
   const saveManual = async (e: React.FormEvent) => {
@@ -136,7 +138,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
     setDia('');
     setSpo2('');
     setTemp('');
-    flash('Reading saved');
+    flash(t('cw.saved'));
   };
 
   const myReadings = vitals
@@ -155,7 +157,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
         </div>
       )}
 
-      <h1 className="text-xl font-bold">Care Watch</h1>
+      <h1 className="text-xl font-bold">{t('nav.watch')}</h1>
 
       {/* Connect */}
       <section className="rounded-2xl border border-slate-200 p-4 space-y-4">
@@ -164,7 +166,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
             <Watch className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold">{deviceName || 'No watch connected'}</p>
+            <p className="font-semibold">{deviceName || t('cw.noWatch')}</p>
             {deviceName && battery !== null && (
               <p className="text-xs text-slate-500 flex items-center gap-1">
                 <Battery className="w-3.5 h-3.5" /> {battery}%
@@ -173,7 +175,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
           </div>
           {deviceName ? (
             <button onClick={disconnect} className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">
-              Disconnect
+              {t('cw.disconnect')}
             </button>
           ) : (
             <button
@@ -182,7 +184,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
               className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-bold flex items-center gap-1.5"
             >
               <Bluetooth className="w-4 h-4" />
-              {connecting ? 'Connecting…' : 'Connect'}
+              {connecting ? t('cw.connecting') : t('cw.connect')}
             </button>
           )}
         </div>
@@ -199,7 +201,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
               disabled={!liveHr}
               className="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-sm font-semibold disabled:opacity-50"
             >
-              Save
+              {t('common.save')}
             </button>
           </div>
         )}
@@ -209,32 +211,32 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
         {!bluetoothSupported && (
           <p className="text-sm text-slate-600 flex items-start gap-2">
             <BluetoothOff className="w-4 h-4 mt-0.5 shrink-0" />
-            This browser can't connect to watches. Use Chrome on Android or a computer, or add your readings below.
+            {t('cw.noBluetooth')}
           </p>
         )}
 
         <ol className="text-sm text-slate-600 space-y-1 list-decimal pl-5">
-          <li>Turn on Bluetooth on your phone.</li>
-          <li>On your watch, turn on heart-rate sharing (often called "Broadcast heart rate").</li>
-          <li>Tap Connect and choose your watch.</li>
+          <li>{t('cw.step1')}</li>
+          <li>{t('cw.step2')}</li>
+          <li>{t('cw.step3')}</li>
         </ol>
       </section>
 
       {/* Manual reading */}
       <section className="rounded-2xl border border-slate-200 p-4 space-y-3">
-        <h2 className="font-semibold">Add a reading from your watch</h2>
+        <h2 className="font-semibold">{t('cw.addReading')}</h2>
         <form onSubmit={saveManual} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">Heart rate (bpm)</span>
+              <span className="text-xs font-semibold text-slate-600">{t('cw.heartRate')}</span>
               <input type="number" inputMode="numeric" min={20} max={250} value={hr} onChange={(e) => setHr(e.target.value)} className={input} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">Oxygen SpO₂ (%)</span>
+              <span className="text-xs font-semibold text-slate-600">{t('cw.oxygen')}</span>
               <input type="number" inputMode="numeric" min={50} max={100} value={spo2} onChange={(e) => setSpo2(e.target.value)} className={input} />
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">Blood pressure</span>
+              <span className="text-xs font-semibold text-slate-600">{t('cw.bp')}</span>
               <div className="flex items-center gap-1.5">
                 <input type="number" inputMode="numeric" placeholder="120" min={60} max={260} value={sys} onChange={(e) => setSys(e.target.value)} className={input} />
                 <span className="text-slate-400">/</span>
@@ -242,13 +244,13 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
               </div>
             </label>
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">Temperature (°C)</span>
+              <span className="text-xs font-semibold text-slate-600">{t('cw.temp')}</span>
               <input type="number" inputMode="decimal" step="0.1" min={30} max={45} value={temp} onChange={(e) => setTemp(e.target.value)} className={input} />
             </label>
           </div>
           <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center justify-center gap-1.5">
             <Plus className="w-4 h-4" />
-            Save reading
+            {t('cw.saveReading')}
           </button>
         </form>
       </section>
@@ -256,7 +258,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
       {/* History */}
       {myReadings.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-semibold">Recent readings</h2>
+          <h2 className="font-semibold">{t('cw.recent')}</h2>
           <div className="divide-y divide-slate-100 border-y border-slate-100">
             {myReadings.map((v) => (
               <div key={v.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
