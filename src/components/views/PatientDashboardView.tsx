@@ -11,7 +11,8 @@ import {
   MapPin,
   Sparkles,
   Shield,
-  Mic
+  Mic,
+  Siren
 } from 'lucide-react';
 import { PatientProfile, VitalRecord, CarePlan, HomeCareRequest, HealthcareWorker } from '../../types';
 import { NavTab } from '../layout/Navigation';
@@ -46,6 +47,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
   const carouselSlides = [
     {
       id: 'telehealth',
+      focus: 'center 30%',
       label: '24/7 In-App Video Consultation',
       subtitle: 'Talk to a verified doctor anytime, privately',
       image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=1400&q=90',
@@ -53,6 +55,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     },
     {
       id: 'homecare',
+      focus: 'center 25%',
       label: 'Certified Nurse Home Visits',
       subtitle: 'Doorstep clinical care across Kampala',
       image: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=1400&q=90',
@@ -60,6 +63,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     },
     {
       id: 'family',
+      focus: 'center 65%',
       label: 'Family Health Circle',
       subtitle: "Manage your entire household's health in one place",
       image: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1400&q=90',
@@ -67,6 +71,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     },
     {
       id: 'fitness',
+      focus: 'center 40%',
       label: 'Personalized Fitness & Weight Loss',
       subtitle: 'Track workouts, calories & metabolic progress daily',
       image: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1400&q=90',
@@ -74,6 +79,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     },
     {
       id: 'emergency',
+      focus: 'center 60%',
       label: 'Emergency Medical Response',
       subtitle: '24/7 rapid dispatch and triage support in Kampala',
       image: 'https://images.unsplash.com/photo-1587745416684-47953f16f02f?auto=format&fit=crop&w=1400&q=90',
@@ -92,67 +98,35 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     return () => clearInterval(interval);
   }, [isPaused, carouselSlides.length]);
 
-  // ── Categories (10 Clinic Services) ──────────────────────────────────
+  // ── Services: 4 categories + Emergency in the middle ─────────────────
   const clinicServices = [
     {
       id: 'consultation',
-      title: 'Doctor Care',
-      image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80',
+      title: 'Call Doctor',
+      subtitle: 'Video or voice, 24/7',
+      image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'consultation' as NavTab
     },
     {
       id: 'homecare',
-      title: 'Home Nurse',
-      image: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=400&q=80',
+      title: 'Bedside Nurses & Nannies',
+      subtitle: 'Care at your bedside',
+      image: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'homecare' as NavTab
-    },
-    {
-      id: 'education',
-      title: 'Health Videos',
-      image: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=400&q=80',
-      tab: 'education' as NavTab
-    },
-    {
-      id: 'fitness',
-      title: 'Fitness Hub',
-      image: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=400&q=80',
-      tab: 'fitness' as NavTab
-    },
-    {
-      id: 'watch',
-      title: 'Care Watch',
-      image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=400&q=80',
-      tab: 'watch' as NavTab
-    },
-    {
-      id: 'records',
-      title: 'My Records',
-      image: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=400&q=80',
-      tab: 'records' as NavTab
     },
     {
       id: 'family',
       title: 'Nearby Clinics',
-      image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=400&q=80',
+      subtitle: 'Find care near you',
+      image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&h=450&q=80',
       tab: 'family' as NavTab
     },
     {
-      id: 'chronic',
-      title: 'Care Plan',
-      image: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=400&q=80',
-      tab: 'chronic' as NavTab
-    },
-    {
-      id: 'emergency',
-      title: 'Emergency',
-      image: 'https://images.unsplash.com/photo-1587745416684-47953f16f02f?auto=format&fit=crop&w=400&q=80',
-      tab: 'emergency' as NavTab
-    },
-    {
-      id: 'membership',
-      title: 'Health Plans',
-      image: 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=400&q=80',
-      tab: 'membership' as NavTab
+      id: 'watch',
+      title: 'Care Watch',
+      subtitle: 'Monitor your health',
+      image: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=600&h=450&q=80',
+      tab: 'watch' as NavTab
     }
   ];
 
@@ -282,8 +256,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
 
       {/* ── 1. CAROUSEL ─────────────────────────────────────────────────── */}
       <div
-        className="relative rounded-3xl overflow-hidden shadow-md border border-slate-200 cursor-pointer"
-        style={{ height: '220px' }}
+        className="relative rounded-3xl overflow-hidden shadow-md border border-slate-200 cursor-pointer bg-slate-900 h-[230px] sm:h-[320px] lg:h-[400px]"
         onTouchStart={() => setIsPaused(true)}
         onTouchEnd={() => setIsPaused(false)}
         onMouseEnter={() => setIsPaused(true)}
@@ -299,8 +272,14 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           >
             <img
               src={slide.image}
+              srcSet={[800, 1400, 2000]
+                .map((w) => `${slide.image.replace(/w=\d+/, `w=${w}`)} ${w}w`)
+                .join(', ')}
+              sizes="(min-width: 1280px) 1200px, 100vw"
               alt={slide.label}
+              loading={index === 0 ? 'eager' : 'lazy'}
               className="w-full h-full object-cover"
+              style={{ objectPosition: slide.focus }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
 
@@ -342,29 +321,46 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-5 gap-2 sm:gap-3">
-          {clinicServices.map((svc) => (
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-[1fr_1fr_auto_1fr_1fr] md:gap-x-4 md:items-start">
+          {clinicServices.map((svc, i) => (
             <button
               key={svc.id}
               onClick={() => onNavigate(svc.tab)}
-              className="group relative rounded-2xl overflow-hidden border border-slate-200 hover:border-teal-500 shadow-sm hover:shadow-md transition-all duration-200 active:scale-95"
-              style={{ height: '105px' }}
+              className={`group text-left active:scale-[0.97] transition-transform duration-150 ${
+                i < 2 ? 'order-1' : 'order-3'
+              }`}
               title={svc.title}
             >
-              <img
-                src={svc.image}
-                alt={svc.title}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
-
-              <div className="absolute bottom-0 left-0 right-0 pb-2 px-1">
-                <p className="text-[10px] sm:text-xs font-bold text-white text-center leading-tight drop-shadow-md">
-                  {svc.title}
-                </p>
+              <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-slate-200 shadow-sm group-hover:shadow-lg group-hover:border-teal-400 transition-all duration-300">
+                <img
+                  src={svc.image}
+                  alt={svc.title}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 to-transparent" />
               </div>
+              <p className="mt-2 px-0.5 text-sm sm:text-[15px] font-extrabold text-slate-900 leading-tight">
+                {svc.title}
+              </p>
+              <p className="px-0.5 text-[11px] sm:text-xs font-medium text-slate-500 leading-snug">
+                {svc.subtitle}
+              </p>
             </button>
           ))}
+
+          {/* Emergency — small red card in the middle (own row on phones, between the cards on wide screens) */}
+          <button
+            onClick={() => onNavigate('emergency')}
+            className="group order-2 col-span-2 justify-self-center md:col-span-1 md:self-center md:-mt-8"
+            title="Emergency"
+          >
+            <span className="relative flex items-center justify-center gap-2 px-6 h-12 rounded-2xl md:flex-col md:gap-1 md:px-0 md:w-[84px] md:h-[84px] bg-gradient-to-br from-rose-500 to-red-700 text-white border-4 border-white shadow-xl shadow-red-600/40 group-hover:scale-105 group-active:scale-95 transition-transform">
+              <span className="absolute inset-0 rounded-2xl ring-4 ring-red-500/40 animate-ping [animation-duration:2.4s]" />
+              <Siren className="relative w-5 h-5 md:w-7 md:h-7" />
+              <span className="relative text-xs md:text-[11px] font-black uppercase tracking-wide">Emergency</span>
+            </span>
+          </button>
         </div>
       </div>
 
