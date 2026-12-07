@@ -24,6 +24,7 @@ import {
   fetchAllCallLogs,
   CallLog
 } from '../../lib/supabase';
+import { AdminHomeEditor } from './AdminHomeEditor';
 
 interface AdminDashboardProps {
   outboxItems?: SyncOutboxItem[];
@@ -38,7 +39,7 @@ interface AdminDashboardProps {
 }
 
 type Profession = HealthcareWorker['profession'];
-const PROFESSIONS: Profession[] = ['Doctor', 'Nurse', 'Midwife', 'Physiotherapist'];
+const PROFESSIONS: Profession[] = ['Doctor', 'Nurse', 'Nanny', 'Midwife', 'Physiotherapist'];
 const DEFAULT_PHOTO =
   'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80';
 
@@ -76,7 +77,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
   isAdmin = false,
   onOpenAuthModal
 }) => {
-  const [tab, setTab] = useState<'doctors' | 'calls'>('doctors');
+  const [tab, setTab] = useState<'doctors' | 'calls' | 'home'>('doctors');
   const [doctorSearch, setDoctorSearch] = useState('');
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -353,20 +354,20 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
             className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            Add doctor
+            Add staff
           </button>
         )}
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 text-sm font-semibold max-w-xs">
-        {(['doctors', 'calls'] as const).map((t) => (
+      <div className="grid grid-cols-3 p-1 rounded-xl bg-slate-100 text-sm font-semibold max-w-sm">
+        {(['doctors', 'calls', 'home'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`py-2 rounded-lg transition-colors ${tab === t ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}
           >
-            {t === 'doctors' ? `Doctors (${clinicians.length})` : 'Calls'}
+            {t === 'doctors' ? `Staff (${clinicians.length})` : t === 'calls' ? 'Calls' : 'Home'}
           </button>
         ))}
       </div>
@@ -379,7 +380,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
               type="search"
               value={doctorSearch}
               onChange={(e) => setDoctorSearch(e.target.value)}
-              placeholder="Search doctors"
+              placeholder="Search staff"
               className="w-full bg-slate-100 rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
             />
           </div>
@@ -447,7 +448,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                 </div>
               );
             })}
-            {shownDoctors.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No doctors found.</p>}
+            {shownDoctors.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No staff found.</p>}
           </div>
         </>
       )}
@@ -530,6 +531,8 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
         </>
       )}
 
+      {tab === 'home' && <AdminHomeEditor onResult={showToast} />}
+
       {/* Add / edit doctor */}
       {formOpen && (
         <div
@@ -542,7 +545,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
             className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">{editing ? 'Edit doctor' : 'Add doctor'}</h3>
+              <h3 className="text-lg font-bold">{editing ? 'Edit' : 'Add staff'}</h3>
               <button type="button" onClick={() => setFormOpen(false)} className="p-1.5 rounded-full hover:bg-slate-100" aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
@@ -637,7 +640,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
               disabled={saving}
               className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold"
             >
-              {saving ? 'Saving…' : editing ? 'Save' : 'Add doctor'}
+              {saving ? 'Saving…' : editing ? 'Save' : 'Add'}
             </button>
           </form>
         </div>

@@ -30,7 +30,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
   const [selectedVisitForDocumentation, setSelectedVisitForDocumentation] = useState<HomeCareRequest | null>(null);
   const [visitNotes, setVisitNotes] = useState<string>('');
   const [signatureDone, setSignatureDone] = useState<boolean>(false);
-  const [activeCategory, setActiveCategory] = useState<'all' | 'Nurse' | 'Midwife' | 'Physiotherapist'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | 'Nurse' | 'Nanny' | 'Midwife' | 'Physiotherapist'>('all');
 
   const alliedWorkers = clinicians.filter(
     (c) => c.profession?.toLowerCase() !== 'doctor' && !!c.profession
@@ -40,6 +40,7 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
     if (activeCategory === 'all') return true;
     const prof = (w.profession || '').toLowerCase();
     if (activeCategory === 'Nurse') return prof.includes('nurse') || prof.includes('nursing');
+    if (activeCategory === 'Nanny') return prof.includes('nann');
     if (activeCategory === 'Midwife') return prof.includes('midwif');
     if (activeCategory === 'Physiotherapist') return prof.includes('physio');
     return true;
@@ -61,9 +62,10 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
   const midwifeCount = alliedWorkers.filter(w => (w.profession || '').toLowerCase().includes('midwif')).length;
   const physioCount = alliedWorkers.filter(w => (w.profession || '').toLowerCase().includes('physio')).length;
 
-  const categories: { id: 'all' | 'Nurse' | 'Midwife' | 'Physiotherapist'; label: string; icon: React.FC<{ className?: string }>; count: number }[] = [
+  const categories: { id: 'all' | 'Nurse' | 'Nanny' | 'Midwife' | 'Physiotherapist'; label: string; icon: React.FC<{ className?: string }>; count: number }[] = [
     { id: 'all', label: 'All Staff', icon: HeartPulse, count: alliedWorkers.length },
     { id: 'Nurse', label: 'Nurses', icon: UserCheck, count: nurseCount },
+    { id: 'Nanny', label: 'Nannies', icon: Baby, count: alliedWorkers.filter((w) => (w.profession || '').toLowerCase().includes('nann')).length },
     { id: 'Midwife', label: 'Midwives', icon: Baby, count: midwifeCount },
     { id: 'Physiotherapist', label: 'Physiotherapists', icon: Activity, count: physioCount },
   ];
@@ -108,8 +110,9 @@ export const HomeCareView: React.FC<HomeCareViewProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block" />
               <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
                 {activeCategory === 'all'
-                  ? 'Nurses, Midwives & Physiotherapists'
+                  ? 'Nurses, Nannies & Carers'
                   : activeCategory === 'Nurse' ? 'Nurses'
+                  : activeCategory === 'Nanny' ? 'Nannies'
                   : activeCategory === 'Midwife' ? 'Midwives'
                   : 'Physiotherapists'}
               </h2>

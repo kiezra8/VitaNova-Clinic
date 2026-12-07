@@ -58,6 +58,7 @@ import {
   fetchMedicalRecords,
   supabase
 } from './lib/supabase';
+import { canCall } from './lib/staff';
 import { Phone, PhoneOff, Video, X } from 'lucide-react';
 import { startIncomingCallTone, stopIncomingCallTone } from './lib/callSounds';
 
@@ -1055,6 +1056,11 @@ export const App: React.FC = () => {
 
   // Direct In-App Call Initiation — Immediate one-tap dial without pre-call questions
   const handleStartCall = (clinician: HealthcareWorker, type: 'video' | 'audio') => {
+    // Nurses, nannies and other carers are text only
+    if (!canCall(clinician)) {
+      handleOpenDirectChat(clinician);
+      return;
+    }
     executeCall(clinician, type);
   };
 

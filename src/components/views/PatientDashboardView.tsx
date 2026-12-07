@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { fetchHomeContent, getCachedHomeContent } from '../../lib/homeContent';
+import { canCall } from '../../lib/staff';
 import {
   Calendar,
   Clock,
@@ -41,49 +43,22 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
   onRequestHomeCare,
   isAdmin = false
 }) => {
-  // ── Carousel Slides ──────────────────────────────────────────────────
-  const carouselSlides = [
-    {
-      id: 'call-doctor',
-      focus: 'center 30%',
-      label: 'Call a Doctor 24/7',
-      subtitle: 'Video or voice call a verified doctor anytime, from anywhere.',
-      image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=1400&q=90',
-      tab: 'consultation' as NavTab,
-    },
-    {
-      id: 'nearby-clinics',
-      focus: 'center 45%',
-      label: 'Nearby Clinics, Open 24/7',
-      subtitle: 'Find the closest clinic and get directions in seconds.',
-      image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1400&q=90',
-      tab: 'family' as NavTab,
-    },
-    {
-      id: 'bedside-care',
-      focus: 'center 25%',
-      label: 'Bedside Nurses & Nannies',
-      subtitle: 'Trusted carers at home for your loved ones, day or night.',
-      image: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=1400&q=90',
-      tab: 'homecare' as NavTab,
-    },
-    {
-      id: 'care-watch',
-      focus: 'center 45%',
-      label: 'Care Watch: Monitor Your Health',
-      subtitle: 'Keep track of your heart rate, blood pressure and more, all in one place.',
-      image: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=1400&q=90',
-      tab: 'watch' as NavTab,
-    },
-    {
-      id: 'about-app',
-      focus: 'center 60%',
-      label: 'Your Clinic in Your Pocket',
-      subtitle: 'Call doctors, book home care, find clinics and keep your medical records, all in one app.',
-      image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1400&q=90',
-      tab: 'landing' as NavTab,
-    },
-  ];
+  // ── Carousel Slides & service cards (admin can change them) ─────────
+  const SLIDE_TABS: Record<string, NavTab> = {
+    'call-doctor': 'consultation',
+    'nearby-clinics': 'family',
+    'bedside-care': 'homecare',
+    'care-watch': 'watch',
+    'about-app': 'landing'
+  };
+  const [homeContent, setHomeContent] = useState(getCachedHomeContent);
+  useEffect(() => {
+    fetchHomeContent().then(setHomeContent);
+    const onChange = () => setHomeContent(getCachedHomeContent());
+    window.addEventListener('vitanova-home-content', onChange);
+    return () => window.removeEventListener('vitanova-home-content', onChange);
+  }, []);
+  const carouselSlides = homeContent.slides.map((sl) => ({ ...sl, focus: sl.focus || 'center', tab: SLIDE_TABS[sl.id] || ('home' as NavTab) }));
 
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -96,36 +71,10 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
     return () => clearInterval(interval);
   }, [isPaused, carouselSlides.length]);
 
-  // ── Services: 4 categories + Emergency in the middle ─────────────────
-  const clinicServices = [
-    {
-      id: 'consultation',
-      title: 'Call Doctor',
-      image: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=600&h=450&q=80',
-      tab: 'consultation' as NavTab
-    },
-    {
-      id: 'homecare',
-      title: 'Bedside Nurses & Nannies',
-      image: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&h=450&q=80',
-      tab: 'homecare' as NavTab
-    },
-    {
-      id: 'family',
-      title: 'Nearby Clinics',
-      image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&h=450&q=80',
-      tab: 'family' as NavTab
-    },
-    {
-      id: 'watch',
-      title: 'Care Watch',
-      image: 'https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=600&h=450&q=80',
-      tab: 'watch' as NavTab
-    }
-  ];
+  const clinicServices = homeContent.services.map((sv) => ({ ...sv, tab: sv.id as NavTab }));
 
   // ── Category Option: Doctors, Nurses, Midwives, Physios ─────────────
-  const [selectedStaffCategory, setSelectedStaffCategory] = useState<'doctors' | 'nurses' | 'midwives' | 'physios'>('doctors');
+  const [selectedStaffCategory, setSelectedStaffCategory] = useState<'doctors' | 'nurses' | 'nannies' | 'midwives' | 'physios'>('doctors');
 
   const filteredStaff = useMemo<HealthcareWorker[]>(() => {
     switch (selectedStaffCategory) {
@@ -136,6 +85,8 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           const p = (c.profession || '').toLowerCase();
           return p.includes('nurse') || p.includes('nursing');
         });
+      case 'nannies':
+        return clinicians.filter((c) => (c.profession || '').toLowerCase().includes('nann'));
       case 'midwives':
         return clinicians.filter((c) => (c.profession || '').toLowerCase().includes('midwif'));
       case 'physios':
@@ -234,9 +185,9 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
           >
             <img
               src={slide.image}
-              srcSet={[800, 1400, 2000, 2600]
+              srcSet={/unsplash\.com/.test(slide.image) ? [800, 1400, 2000, 2600]
                 .map((w) => `${slide.image.replace(/w=\d+/, `w=${w}`)} ${w}w`)
-                .join(', ')}
+                .join(', ') : undefined}
               sizes="100vw"
               alt={slide.label}
               loading={index === 0 ? 'eager' : 'lazy'}
@@ -308,10 +259,11 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
       <div className="space-y-4">
         {/* Category Selector Options */}
         <div className="flex items-center justify-between flex-wrap gap-2 px-0.5">
-          <div className="flex items-center space-x-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200">
+          <div className="flex items-center space-x-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200 max-w-full overflow-x-auto no-scrollbar">
             {[
               { id: 'doctors' as const, label: 'Doctors' },
               { id: 'nurses' as const, label: 'Nurses' },
+              { id: 'nannies' as const, label: 'Nannies' },
               { id: 'midwives' as const, label: 'Midwives' },
               { id: 'physios' as const, label: 'Physios' }
             ].map((tab) => {
@@ -321,7 +273,7 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSelectedStaffCategory(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all active:scale-95 ${
+                  className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all active:scale-95 ${
                     isSelected
                       ? 'bg-teal-600 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -377,38 +329,39 @@ export const PatientDashboardView: React.FC<DashboardProps> = ({
                 </p>
               </div>
 
-              {/* Action Buttons: Message, Voice, Video Call */}
+              {/* Actions: doctors can be called, other carers are text only */}
               <div
-                className="grid grid-cols-3 gap-2 w-full pt-1"
+                className={`grid ${canCall(worker) ? 'grid-cols-3' : 'grid-cols-1'} gap-2 w-full pt-1`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   type="button"
                   onClick={() => onOpenDirectChat(worker)}
                   className="py-2 px-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 active:scale-95 text-teal-700 font-bold text-xs border border-teal-200 flex items-center justify-center space-x-1 transition-all"
-                  title="Direct Message"
                 >
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                   <span>Text</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenDirectChat(worker)}
-                  className="py-2 px-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 active:scale-95 text-teal-700 font-bold text-xs border border-teal-200 flex items-center justify-center space-x-1 transition-all"
-                  title="Voice Note"
-                >
-                  <Mic className="w-3.5 h-3.5 shrink-0" />
-                  <span>Voice</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onStartCall(worker, 'video')}
-                  className="py-2 px-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center space-x-1 shadow-sm shadow-teal-600/20 transition-all"
-                  title="Video Call"
-                >
-                  <Video className="w-3.5 h-3.5 shrink-0" />
-                  <span>Video</span>
-                </button>
+                {canCall(worker) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(worker, 'audio')}
+                      className="py-2 px-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 active:scale-95 text-teal-700 font-bold text-xs border border-teal-200 flex items-center justify-center space-x-1 transition-all"
+                    >
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                      <span>Voice</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onStartCall(worker, 'video')}
+                      className="py-2 px-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center space-x-1 shadow-sm transition-all"
+                    >
+                      <Video className="w-3.5 h-3.5 shrink-0" />
+                      <span>Video</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}

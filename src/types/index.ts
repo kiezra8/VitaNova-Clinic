@@ -92,7 +92,7 @@ export interface MedicalRecordEntry {
 export interface HealthcareWorker {
   id: string;
   name: string;
-  profession: 'Doctor' | 'Nurse' | 'Midwife' | 'Physiotherapist';
+  profession: 'Doctor' | 'Nurse' | 'Nanny' | 'Midwife' | 'Physiotherapist';
   specialty: string;
   experienceYears: number;
   verified: boolean;

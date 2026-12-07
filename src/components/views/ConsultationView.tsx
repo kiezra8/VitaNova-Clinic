@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { canCall } from '../../lib/staff';
 import {
   Video,
   Phone,
@@ -619,6 +620,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                       >
                         <MessageSquare className="w-[18px] h-[18px]" />
                       </button>
+                      {canCall(doc) && (<>
                       <button
                         onClick={() => handleStartCall(doc, 'audio')}
                         className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-teal-700 flex items-center justify-center"
@@ -633,6 +635,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                       >
                         <Video className="w-[18px] h-[18px]" />
                       </button>
+                      </>)}
                     </div>
                   </div>
                 ))}
@@ -674,7 +677,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                     </div>
                   </div>
 
-                  <div className={`flex items-center space-x-1.5 ${clinicians.some((c) => c.id === selectedClinician.id) ? '' : 'hidden'}`}>
+                  <div className={`flex items-center space-x-1.5 ${clinicians.some((c) => c.id === selectedClinician.id) && canCall(selectedClinician) ? '' : 'hidden'}`}>
                     <button
                       onClick={() => handleStartCall(selectedClinician, 'video')}
                       className="p-2 rounded-xl bg-teal-500/10 hover:bg-teal-500 text-teal-700 hover:text-slate-950 transition-colors"

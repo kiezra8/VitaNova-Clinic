@@ -321,7 +321,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
-            <span>Doctor</span>
+            <span>Staff</span>
           </button>
         </div>
 
