@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { X, CalendarCheck, Building2, Home as HomeIcon, Video } from 'lucide-react';
+import { X, CalendarCheck, Building2, Home as HomeIcon, Video, Check } from 'lucide-react';
 import { HealthcareWorker } from '../../types';
-import { AppointmentMode, createAppointment } from '../../lib/appointments';
+import { AppointmentMode, DayPart, createAppointment } from '../../lib/appointments';
 import { useLang, weekdayName } from '../../lib/i18n';
 import { canCall } from '../../lib/staff';
 
@@ -14,9 +14,7 @@ interface Props {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-// Half-hour slots from 08:00 to 17:30
-const SLOTS = Array.from({ length: 20 }, (_, i) => `${pad(8 + Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+const PARTS: DayPart[] = ['any', 'morning', 'afternoon', 'evening'];
 
 export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBooked }) => {
   const { t } = useLang();
@@ -34,33 +32,25 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
     []
   );
 
-  const [day, setDay] = useState(isoDay(days[0]));
-  const [time, setTime] = useState('');
+  // The patient can ask for several days; the doctor/nurse confirms one or suggests another
+  const [picked, setPicked] = useState<string[]>([]);
+  const [part, setPart] = useState<DayPart>('any');
   const [mode, setMode] = useState<AppointmentMode>(modes[0]);
   const [address, setAddress] = useState(patient.location || '');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const now = new Date();
-  const isToday = day === isoDay(now);
-  const slotOpen = (s: string) => {
-    if (!isToday) return true;
-    const [h, m] = s.split(':').map(Number);
-    return h * 60 + m > now.getHours() * 60 + now.getMinutes() + 30;
-  };
+  const toggleDay = (v: string) =>
+    setPicked((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
 
-  const dayLabel = (d: Date, i: number) => {
-    if (i === 0) return t('ap.today');
-    if (i === 1) return t('ap.tomorrow');
-    return weekdayName(t, d);
-  };
+  const dayLabel = (d: Date, i: number) => (i === 0 ? t('ap.today') : i === 1 ? t('ap.tomorrow') : weekdayName(t, d));
 
   const modeIcon = { clinic: Building2, home: HomeIcon, video: Video };
 
   const submit = async () => {
     setError(null);
-    if (!time) return setError(t('ap.pickTime'));
+    if (picked.length === 0) return setError(t('ap.pickDay'));
     if (mode === 'home' && !address.trim()) return setError(t('ap.addressNeeded'));
     setSaving(true);
     const { error: err } = await createAppointment({
@@ -70,8 +60,8 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
       workerId: worker.id,
       workerName: worker.name,
       profession: worker.profession || 'Doctor',
-      date: day,
-      time,
+      preferredDays: picked,
+      dayPart: part,
       mode,
       address: mode === 'home' ? address.trim() : '',
       reason: reason.trim()
@@ -98,24 +88,26 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
           </button>
         </div>
 
-        {/* Day */}
+        {/* Days (one or more) */}
         <div className="space-y-2">
-          <p className="text-sm font-semibold">{t('ap.day')}</p>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+          <div>
+            <p className="text-sm font-semibold">{t('ap.day')}</p>
+            <p className="text-xs text-slate-500">{t('ap.days')}</p>
+          </div>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
             {days.map((d, i) => {
               const v = isoDay(d);
-              const on = v === day;
+              const on = picked.includes(v);
               return (
                 <button
                   key={v}
-                  onClick={() => {
-                    setDay(v);
-                    setTime('');
-                  }}
-                  className={`shrink-0 min-w-[4rem] px-2 py-2 rounded-xl border text-center ${
+                  onClick={() => toggleDay(v)}
+                  aria-pressed={on}
+                  className={`relative shrink-0 min-w-[4rem] px-2 py-2 rounded-xl border text-center ${
                     on ? 'bg-teal-600 border-teal-600 text-white' : 'bg-white border-slate-200 text-slate-800'
                   }`}
                 >
+                  {on && <Check className="absolute top-1 right-1 w-3 h-3" />}
                   <span className="block text-[11px] font-semibold whitespace-nowrap">{dayLabel(d, i)}</span>
                   <span className="block text-lg font-bold leading-tight">{d.getDate()}</span>
                 </button>
@@ -124,30 +116,21 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
           </div>
         </div>
 
-        {/* Time */}
+        {/* Time of day */}
         <div className="space-y-2">
           <p className="text-sm font-semibold">{t('ap.time')}</p>
           <div className="grid grid-cols-4 gap-2">
-            {SLOTS.map((s) => {
-              const open = slotOpen(s);
-              const on = s === time;
-              return (
-                <button
-                  key={s}
-                  disabled={!open}
-                  onClick={() => setTime(s)}
-                  className={`py-2 rounded-xl border text-sm font-semibold ${
-                    on
-                      ? 'bg-teal-600 border-teal-600 text-white'
-                      : open
-                      ? 'bg-white border-slate-200 text-slate-800'
-                      : 'bg-slate-50 border-slate-100 text-slate-300'
-                  }`}
-                >
-                  {s}
-                </button>
-              );
-            })}
+            {PARTS.map((p) => (
+              <button
+                key={p}
+                onClick={() => setPart(p)}
+                className={`py-2 px-1 rounded-xl border text-xs font-semibold ${
+                  p === part ? 'bg-teal-600 border-teal-600 text-white' : 'bg-white border-slate-200 text-slate-800'
+                }`}
+              >
+                {t(`ap.part.${p}` as const)}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -189,6 +172,8 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
           placeholder={t('ap.reason')}
           className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white resize-none focus:outline-none focus:ring-2 focus:ring-teal-500/40"
         />
+
+        <p className="text-xs text-slate-500">{t('ap.howItWorks')}</p>
 
         {error && <p className="text-sm text-rose-600">{error}</p>}
 

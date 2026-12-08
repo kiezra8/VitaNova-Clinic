@@ -415,7 +415,25 @@ const en = {
   'wd.3': "Wed",
   'wd.4': "Thu",
   'wd.5': "Fri",
-  'wd.6': "Sat"
+  'wd.6': "Sat",
+  'acc.darkMode': "Dark mode",
+  'ap.days': "Pick one or more days that suit you (today for the same day).",
+  'ap.part.any': "Any time",
+  'ap.part.morning': "Morning",
+  'ap.part.afternoon': "Afternoon",
+  'ap.part.evening': "Evening",
+  'ap.pickDay': "Please pick at least one day.",
+  'ap.howItWorks': "The doctor or nurse will confirm one of your days or suggest another time.",
+  'ap.yourDays': "Days asked for",
+  'ap.waiting': "Waiting for the doctor or nurse to confirm.",
+  'ap.at': "at",
+  'ap.status.proposed': "New time",
+  'ap.suggested': "{name} suggests {when}.",
+  'ap.suggestedStaff': "You suggested {when}. Waiting for the patient.",
+  'ap.chooseTime': "Choose the day and time",
+  'ap.suggest': "Suggest another time",
+  'ap.sendSuggestion': "Send",
+  'ap.acceptTime': "Accept this time"
 };
 
 export type TKey = keyof typeof en;
@@ -796,7 +814,25 @@ const lg: Dict = {
   'wd.3': "Lwakusatu",
   'wd.4': "Lwakuna",
   'wd.5': "Lwakutaano",
-  'wd.6': "Lwamukaaga"
+  'wd.6': "Lwamukaaga",
+  'acc.darkMode': "Langi enzirugavu",
+  'ap.days': "Londa olunaku lumu oba okusingawo (leero bw'oba oyagala leero).",
+  'ap.part.any': "Essaawa yonna",
+  'ap.part.morning': "Ku makya",
+  'ap.part.afternoon': "Olweggulo",
+  'ap.part.evening': "Akawungeezi",
+  'ap.pickDay': "Londa waakiri olunaku lumu.",
+  'ap.howItWorks': "Omusawo ajja kukakasa olumu ku nnaku zo oba akuwe essaawa endala.",
+  'ap.yourDays': "Ennaku ezisabiddwa",
+  'ap.waiting': "Tulinda omusawo akakase.",
+  'ap.at': "ku ssaawa",
+  'ap.status.proposed': "Essaawa empya",
+  'ap.suggested': "{name} akuwa {when}.",
+  'ap.suggestedStaff': "Wawadde {when}. Tulinda omulwadde.",
+  'ap.chooseTime': "Londa olunaku n'essaawa",
+  'ap.suggest': "Waayo essaawa endala",
+  'ap.sendSuggestion': "Weereza",
+  'ap.acceptTime': "Kkiriza essaawa eno"
 };
 
 const sw: Dict = {
@@ -1175,7 +1211,25 @@ const sw: Dict = {
   'wd.3': "Jumatano",
   'wd.4': "Alhamisi",
   'wd.5': "Ijumaa",
-  'wd.6': "Jumamosi"
+  'wd.6': "Jumamosi",
+  'acc.darkMode': "Hali ya giza",
+  'ap.days': "Chagua siku moja au zaidi zinazokufaa (leo kwa siku hiyo hiyo).",
+  'ap.part.any': "Wakati wowote",
+  'ap.part.morning': "Asubuhi",
+  'ap.part.afternoon': "Mchana",
+  'ap.part.evening': "Jioni",
+  'ap.pickDay': "Tafadhali chagua angalau siku moja.",
+  'ap.howItWorks': "Daktari au muuguzi atathibitisha moja ya siku zako au kupendekeza wakati mwingine.",
+  'ap.yourDays': "Siku zilizoombwa",
+  'ap.waiting': "Inasubiri daktari au muuguzi athibitishe.",
+  'ap.at': "saa",
+  'ap.status.proposed': "Wakati mpya",
+  'ap.suggested': "{name} anapendekeza {when}.",
+  'ap.suggestedStaff': "Umependekeza {when}. Inasubiri mgonjwa.",
+  'ap.chooseTime': "Chagua siku na saa",
+  'ap.suggest': "Pendekeza wakati mwingine",
+  'ap.sendSuggestion': "Tuma",
+  'ap.acceptTime': "Kubali wakati huu"
 };
 
 const nyn: Dict = {
@@ -1553,7 +1607,25 @@ const nyn: Dict = {
   'wd.3': "Orwakashatu",
   'wd.4': "Orwakana",
   'wd.5': "Orwakataano",
-  'wd.6': "Orwamukaaga"
+  'wd.6': "Orwamukaaga",
+  'acc.darkMode': "Erangi y'omwirima",
+  'ap.days': "Torana eizooba rimwe nari kurenga (erizooba ku orikwenda hati).",
+  'ap.part.any': "Eshaaha yoona",
+  'ap.part.morning': "Omu kasheshe",
+  'ap.part.afternoon': "Omu ihangwe",
+  'ap.part.evening': "Omu kyeguro",
+  'ap.pickDay': "Torana eizooba rimwe nibura.",
+  'ap.howItWorks': "Omushaho naija kuhamya eizooba rimwe ahari agawe nari akuhe eshaaha endiijo.",
+  'ap.yourDays': "Ebiro ebishabirwe",
+  'ap.waiting': "Nitulinda omushaho ahamye.",
+  'ap.at': "aha shaaha",
+  'ap.status.proposed': "Eshaaha empyaka",
+  'ap.suggested': "{name} naakuha {when}.",
+  'ap.suggestedStaff': "Wahaire {when}. Nitulinda omurwaire.",
+  'ap.chooseTime': "Torana eizooba n'eshaaha",
+  'ap.suggest': "Ha eshaaha endiijo",
+  'ap.sendSuggestion': "Ohereze",
+  'ap.acceptTime': "Ikiriza eshaaha egi"
 };
 
 const xog: Dict = {
@@ -1931,7 +2003,25 @@ const xog: Dict = {
   'wd.3': "Owokusatu",
   'wd.4': "Owokuna",
   'wd.5': "Owokutaano",
-  'wd.6': "Olwomukaaga"
+  'wd.6': "Olwomukaaga",
+  'acc.darkMode': "Langi enzirugavu",
+  'ap.days': "Londa olunaku lumu oba okusingawo (olwaleero bw'oba oyagala olwaleero).",
+  'ap.part.any': "Esaawa yonayona",
+  'ap.part.morning': "Mu makya",
+  'ap.part.afternoon': "Olw'eigulo",
+  'ap.part.evening': "Akawuggeezi",
+  'ap.pickDay': "Londa waakiri olunaku lumu.",
+  'ap.howItWorks': "Omusawo aija kukakasa olumu ku nnaku zo oba akuwe esaawa endala.",
+  'ap.yourDays': "Ennaku ezisabiibwe",
+  'ap.waiting': "Tulinda omusawo akakase.",
+  'ap.at': "ku saawa",
+  'ap.status.proposed': "Esaawa empya",
+  'ap.suggested': "{name} akuwa {when}.",
+  'ap.suggestedStaff': "Wawaire {when}. Tulinda omulwaire.",
+  'ap.chooseTime': "Londa olunaku n'esaawa",
+  'ap.suggest': "Waayo esaawa endala",
+  'ap.sendSuggestion': "Weereza",
+  'ap.acceptTime': "Ikiriza esaawa eno"
 };
 
 const ach: Dict = {
@@ -2309,7 +2399,25 @@ const ach: Dict = {
   'wd.3': "Ceng Adek",
   'wd.4': "Ceng Angwen",
   'wd.5': "Ceng Abic",
-  'wd.6': "Ceng Abicel"
+  'wd.6': "Ceng Abicel",
+  'acc.darkMode': "Kit me colo",
+  'ap.days': "Yer nino acel nyo makato ma rwatte kwedi (tin pi nino ni).",
+  'ap.part.any': "Cawa mo keken",
+  'ap.part.morning': "Odiko",
+  'ap.part.afternoon': "Dyewor",
+  'ap.part.evening': "Otyeno",
+  'ap.pickDay': "Yer nino acel pi wiye.",
+  'ap.howItWorks': "Daktar nyo lanyodo bimoko nino acel nyo bimiyo cawa mukene.",
+  'ap.yourDays': "Nino ma ki kwayo",
+  'ap.waiting': "Tye ka kuro daktar nyo lanyodo omoki.",
+  'ap.at': "i cawa",
+  'ap.status.proposed': "Cawa manyen",
+  'ap.suggested': "{name} miyo {when}.",
+  'ap.suggestedStaff': "Imiyo {when}. Tye ka kuro latwo.",
+  'ap.chooseTime': "Yer nino ki cawa",
+  'ap.suggest': "Mi cawa mukene",
+  'ap.sendSuggestion': "Cwal",
+  'ap.acceptTime': "Ye cawa man"
 };
 
 const DICTS: Record<Lang, Dict> = { en, lg, sw, nyn, xog, ach };

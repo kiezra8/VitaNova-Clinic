@@ -16,8 +16,10 @@ import {
   Trash2,
   MessageCircle,
   Shield,
-  CalendarDays
+  CalendarDays,
+  Moon
 } from 'lucide-react';
+import { useTheme } from '../../lib/theme';
 
 export type NavTab =
   | 'home'
@@ -79,6 +81,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   onPatientDeleteAccount
 }) => {
   const { t } = useLang();
+  const { theme, setTheme } = useTheme();
   const [isMoreOpen, setIsMoreOpen] = useState<boolean>(false);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
 
@@ -326,6 +329,33 @@ export const Navigation: React.FC<NavigationProps> = ({
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
                 </button>
               )}
+
+              {/* Dark mode */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={theme === 'dark'}
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="w-full p-3 rounded-2xl border bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-left flex items-center justify-between transition-all"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 text-slate-600">
+                    <Moon className="w-5 h-5" />
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">{t('acc.darkMode')}</span>
+                </div>
+                <span
+                  className={`relative w-11 h-6 rounded-full shrink-0 ml-2 transition-colors ${
+                    theme === 'dark' ? 'bg-teal-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-[#fff] shadow transition-transform ${
+                      theme === 'dark' ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </span>
+              </button>
 
               {/* Delete account (signed-in patients) */}
               {isPatientLoggedIn && !isDoctorLoggedIn && onPatientDeleteAccount && (

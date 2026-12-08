@@ -40,7 +40,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onRegisterDoctor
 }) => {
   const { t } = useLang();
-  const [role, setRole] = useState<'patient' | 'doctor'>(initialRole);
+  // One sign-in for everyone: staff are recognised from the clinicians table (the role the admin gave them)
+  const [role] = useState<'patient' | 'doctor'>('patient');
   const [action, setAction] = useState<'signin' | 'signup'>(initialAction);
 
   // Common Fields
@@ -146,19 +147,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
-      // DOCTOR FLOW
-      if (role === 'doctor') {
-        if (action === 'signin') {
-          // Real login: the admin created this doctor's email + password
+      // STAFF: if the admin added this email as a doctor, nurse, nanny…, sign in with that role
+      if (action === 'signin' && cleanEmail) {
+        const clinician = await fetchClinicianByEmail(cleanEmail);
+        if (clinician) {
           const { user, error } = await signInDoctor(cleanEmail, cleanPass);
           if (error || !user) {
-            setErrorMessage(t('auth.wrongDoctor'));
-            return;
-          }
-          const clinician = await fetchClinicianByEmail(cleanEmail);
-          if (!clinician) {
-            await signOutDoctor();
-            setErrorMessage(t('auth.deactivated'));
+            setErrorMessage(t('auth.wrong'));
             return;
           }
           setSuccessMessage(t('auth.welcomeBack', { name: clinician.name }));
@@ -166,10 +161,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onDoctorLogin(clinician as HealthcareWorker, false);
             onClose();
           }, 500);
-          return;
-        } else {
-          // Doctors don't register themselves: the admin creates their account
-          setErrorMessage(t('auth.doctorByAdmin'));
           return;
         }
       }
@@ -291,41 +282,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span>{callPromptMessage}</span>
           </div>
         )}
-
-        {/* Portal Role Tabs: Patient vs Doctor */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => {
-              setRole('patient');
-              setErrorMessage(null);
-            }}
-            className={`py-2 rounded-xl flex items-center justify-center space-x-1.5 transition-all ${
-              role === 'patient'
-                ? 'bg-teal-500 text-slate-950 shadow-md font-black'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>{t('auth.patient')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRole('doctor');
-              setAction('signin');
-              setErrorMessage(null);
-            }}
-            className={`py-2 rounded-xl flex items-center justify-center space-x-1.5 transition-all ${
-              role === 'doctor'
-                ? 'bg-teal-500 text-slate-950 shadow-md font-black'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <Shield className="w-3.5 h-3.5" />
-            <span>{t('auth.staff')}</span>
-          </button>
-        </div>
 
         {/* Title & Action Switcher */}
         <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -474,7 +430,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={role === 'doctor' ? 'doctor@vitanova.ug' : 'patient@example.com'}
+                placeholder={role === 'doctor' ? 'doctor@vitanova.ug' : 'you@example.com'}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
             </div>
