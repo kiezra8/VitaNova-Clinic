@@ -433,7 +433,9 @@ const en = {
   'ap.chooseTime': "Choose the day and time",
   'ap.suggest': "Suggest another time",
   'ap.sendSuggestion': "Send",
-  'ap.acceptTime': "Accept this time"
+  'ap.acceptTime': "Accept this time",
+  'cd.noContacts': "For your safety, phone numbers, emails and WhatsApp links can't be shared. Please keep talking here in the app.",
+  'auth.needAccount': "Sign in or create a free account to use VitaNova."
 };
 
 export type TKey = keyof typeof en;
@@ -832,7 +834,9 @@ const lg: Dict = {
   'ap.chooseTime': "Londa olunaku n'essaawa",
   'ap.suggest': "Waayo essaawa endala",
   'ap.sendSuggestion': "Weereza",
-  'ap.acceptTime': "Kkiriza essaawa eno"
+  'ap.acceptTime': "Kkiriza essaawa eno",
+  'cd.noContacts': "Olw'obukuumi bwo, ennamba z'essimu, email ne WhatsApp tebiweerezebwa. Mweyogerere wano mu app.",
+  'auth.needAccount': "Yingira oba ggulawo akawunti ey'obwereere okukozesa VitaNova."
 };
 
 const sw: Dict = {
@@ -1229,7 +1233,9 @@ const sw: Dict = {
   'ap.chooseTime': "Chagua siku na saa",
   'ap.suggest': "Pendekeza wakati mwingine",
   'ap.sendSuggestion': "Tuma",
-  'ap.acceptTime': "Kubali wakati huu"
+  'ap.acceptTime': "Kubali wakati huu",
+  'cd.noContacts': "Kwa usalama wako, namba za simu, barua pepe na viungo vya WhatsApp haviwezi kutumwa. Tafadhali endeleeni kuzungumza hapa kwenye programu.",
+  'auth.needAccount': "Ingia au fungua akaunti ya bure kutumia VitaNova."
 };
 
 const nyn: Dict = {
@@ -1625,7 +1631,9 @@ const nyn: Dict = {
   'ap.chooseTime': "Torana eizooba n'eshaaha",
   'ap.suggest': "Ha eshaaha endiijo",
   'ap.sendSuggestion': "Ohereze",
-  'ap.acceptTime': "Ikiriza eshaaha egi"
+  'ap.acceptTime': "Ikiriza eshaaha egi",
+  'cd.noContacts': "Ahabw'oburinzi bwawe, enamba z'esimu, email na WhatsApp tibirikwoherezibwa. Mugumizemu kugamba hanu omu app.",
+  'auth.needAccount': "Taahamu nari kora akaunti y'obusha kukozesa VitaNova."
 };
 
 const xog: Dict = {
@@ -2021,7 +2029,9 @@ const xog: Dict = {
   'ap.chooseTime': "Londa olunaku n'esaawa",
   'ap.suggest': "Waayo esaawa endala",
   'ap.sendSuggestion': "Weereza",
-  'ap.acceptTime': "Ikiriza esaawa eno"
+  'ap.acceptTime': "Ikiriza esaawa eno",
+  'cd.noContacts': "Olw'obukuumi bwo, ennamba z'esimu, email ne WhatsApp tebiweerezebwa. Mwebaze wano mu app.",
+  'auth.needAccount': "Yingira oba ggulawo akaunti ey'obwereere okukozesa VitaNova."
 };
 
 const ach: Dict = {
@@ -2417,7 +2427,9 @@ const ach: Dict = {
   'ap.chooseTime': "Yer nino ki cawa",
   'ap.suggest': "Mi cawa mukene",
   'ap.sendSuggestion': "Cwal",
-  'ap.acceptTime': "Ye cawa man"
+  'ap.acceptTime': "Ye cawa man",
+  'cd.noContacts': "Pi gwoko kwori, namba me cim, email ki WhatsApp pe ki cwalo. Wumede lok kany i app.",
+  'auth.needAccount': "Donyo nyo yub akaunt me nono me tic ki VitaNova."
 };
 
 const DICTS: Record<Lang, Dict> = { en, lg, sw, nyn, xog, ach };

@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { X, CalendarCheck, Building2, Home as HomeIcon, Video, Check } from 'lucide-react';
+import { X, CalendarCheck, Check } from 'lucide-react';
 import { HealthcareWorker } from '../../types';
-import { AppointmentMode, DayPart, createAppointment } from '../../lib/appointments';
+import { DayPart, createAppointment } from '../../lib/appointments';
+import { hasContactInfo } from '../../lib/contactFilter';
 import { useLang, weekdayName } from '../../lib/i18n';
-import { canCall } from '../../lib/staff';
 
 interface Props {
   worker: HealthcareWorker;
-  patient: { id: string; fullName: string; phone?: string; location?: string };
+  patient: { id: string; fullName: string };
   onClose: () => void;
   onBooked: (message: string) => void;
 }
@@ -18,8 +18,6 @@ const PARTS: DayPart[] = ['any', 'morning', 'afternoon', 'evening'];
 
 export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBooked }) => {
   const { t } = useLang();
-  const isDoctor = canCall(worker);
-  const modes: AppointmentMode[] = isDoctor ? ['clinic', 'video', 'home'] : ['home', 'clinic'];
 
   const days = useMemo(
     () =>
@@ -35,8 +33,6 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
   // The patient can ask for several days; the doctor/nurse confirms one or suggests another
   const [picked, setPicked] = useState<string[]>([]);
   const [part, setPart] = useState<DayPart>('any');
-  const [mode, setMode] = useState<AppointmentMode>(modes[0]);
-  const [address, setAddress] = useState(patient.location || '');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,24 +42,22 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
 
   const dayLabel = (d: Date, i: number) => (i === 0 ? t('ap.today') : i === 1 ? t('ap.tomorrow') : weekdayName(t, d));
 
-  const modeIcon = { clinic: Building2, home: HomeIcon, video: Video };
-
   const submit = async () => {
     setError(null);
     if (picked.length === 0) return setError(t('ap.pickDay'));
-    if (mode === 'home' && !address.trim()) return setError(t('ap.addressNeeded'));
+    if (hasContactInfo(reason)) return setError(t('cd.noContacts'));
     setSaving(true);
     const { error: err } = await createAppointment({
       patientId: patient.id,
       patientName: patient.fullName,
-      patientPhone: patient.phone || '',
+      patientPhone: '',
       workerId: worker.id,
       workerName: worker.name,
       profession: worker.profession || 'Doctor',
       preferredDays: picked,
       dayPart: part,
-      mode,
-      address: mode === 'home' ? address.trim() : '',
+      mode: 'video',
+      address: '',
       reason: reason.trim()
     });
     setSaving(false);
@@ -132,37 +126,6 @@ export const BookingSheet: React.FC<Props> = ({ worker, patient, onClose, onBook
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Where */}
-        <div className="space-y-2">
-          <p className="text-sm font-semibold">{t('ap.where')}</p>
-          <div className={`grid gap-2 ${modes.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {modes.map((m) => {
-              const Icon = modeIcon[m];
-              const on = m === mode;
-              return (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={`py-2.5 rounded-xl border text-xs font-semibold flex flex-col items-center gap-1 ${
-                    on ? 'bg-teal-50 border-teal-500 text-teal-800' : 'bg-white border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {t(`ap.mode.${m}` as const)}
-                </button>
-              );
-            })}
-          </div>
-          {mode === 'home' && (
-            <input
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder={t('ap.address')}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
-            />
-          )}
         </div>
 
         <textarea

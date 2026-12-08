@@ -1,3 +1,4 @@
+import { maskContactInfo } from './contactFilter';
 // VitaNova Clinic — Supabase Client
 // Project: skthogttabcvfvhqujra (https://skthogttabcvfvhqujra.supabase.co)
 // Free tier: 500MB DB, 50k MAU, 1GB storage, 2GB bandwidth/month — no subscription needed
@@ -1169,6 +1170,9 @@ export const sendMessage = async (opts: {
   callDurationSec?: number;
 }): Promise<ChatMessage | null> => {
   const conversationId = getConversationId(opts.senderId, opts.recipientId);
+  // Phone numbers, emails and WhatsApp links never leave the app's chat
+  const isText = !opts.messageType || opts.messageType === 'text';
+  const content = isText ? maskContactInfo(opts.content) : opts.content;
   const { data, error } = await supabase
     .from('messages')
     .insert({
@@ -1178,7 +1182,7 @@ export const sendMessage = async (opts: {
       sender_name: opts.senderName,
       recipient_id: opts.recipientId,
       message_type: opts.messageType || 'text',
-      content: opts.content,
+      content,
       media_url: opts.mediaUrl || null,
       media_mime_type: opts.mediaMimeType || null,
       reply_to_id: opts.replyToId || null,

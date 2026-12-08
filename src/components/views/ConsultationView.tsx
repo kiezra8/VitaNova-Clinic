@@ -48,6 +48,7 @@ import {
   ChatMessage,
   CallLog
 } from '../../lib/supabase';
+import { hasContactInfo, maskContactInfo } from '../../lib/contactFilter';
 
 interface ConsultationViewProps {
   clinicians: HealthcareWorker[];
@@ -189,6 +190,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
   // Voice note recording state
   const [isRecording, setIsRecording] = useState(false);
+  const [contactWarning, setContactWarning] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string>('');
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -276,7 +278,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
       for (const c of convs) {
         const m = c.lastMessage;
         const theirName = m.senderId !== currentUserId ? m.senderName : undefined;
-        const text = m.messageType === 'voice' ? t('cd.voiceMessage') : m.content;
+        const text = m.messageType === 'voice' ? t('cd.voiceMessage') : maskContactInfo(m.content);
         upsert(c.otherPartyId, theirName, (m.senderId === currentUserId ? `${t('cd.you')}: ` : '') + text, m.createdAt, c.unreadCount);
       }
       for (const cl of calls) {
@@ -319,6 +321,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatDraft.trim() || !selectedClinician) return;
+    if (hasContactInfo(chatDraft)) {
+      setContactWarning(true);
+      return;
+    }
 
     setIsSending(true);
     const text = chatDraft.trim();
@@ -747,7 +753,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                                 />
                               </div>
                             ) : (
-                              <p className="leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                              <p className="leading-relaxed whitespace-pre-wrap">{maskContactInfo(msg.content)}</p>
                             )}
                             <span className="text-[9.5px] opacity-70 block text-right mt-1">
                               {formatMessageTime(msg.createdAt)}
@@ -767,6 +773,11 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
                 {/* Input form with Voice Note Support */}
                 <div className="p-3 bg-white border-t border-slate-200">
+                  {contactWarning && (
+                    <p className="mb-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                      {t('cd.noContacts')}
+                    </p>
+                  )}
                   {isRecording ? (
                     /* Active Recording Bar */
                     <div className="flex items-center justify-between bg-rose-500/10 border border-rose-500/30 rounded-2xl p-2.5 animate-pulse">
@@ -827,7 +838,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                         ref={inputRef}
                         type="text"
                         value={chatDraft}
-                        onChange={(e) => setChatDraft(e.target.value)}
+                        onChange={(e) => {
+                          setChatDraft(e.target.value);
+                          setContactWarning(false);
+                        }}
                         placeholder={t('cd.message')}
                         className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-teal-500"
                       />

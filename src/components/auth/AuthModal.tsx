@@ -27,6 +27,8 @@ interface AuthModalProps {
   onPatientLogin: (patient: PatientProfile) => void;
   onDoctorLogin: (doctor: HealthcareWorker, isAdmin: boolean) => void;
   onRegisterDoctor: (newDoctor: HealthcareWorker) => Promise<void> | void;
+  /** Shown as the app's front door: can't be closed until the person signs in or signs up */
+  locked?: boolean;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -37,7 +39,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   callPromptMessage,
   onPatientLogin,
   onDoctorLogin,
-  onRegisterDoctor
+  onRegisterDoctor,
+  locked = false
 }) => {
   const { t } = useLang();
   // One sign-in for everyone: staff are recognised from the clinicians table (the role the admin gave them)
@@ -265,15 +268,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4 my-auto relative">
+    <div
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-3 sm:p-4 overflow-y-auto ${
+        locked ? 'bg-white' : 'bg-black/80 backdrop-blur-md'
+      }`}
+    >
+      {locked && (
+        <div className="flex flex-col items-center text-center gap-2 mb-5 mt-auto">
+          <img src="/logo-emblem.png" alt="" className="w-16 h-16 object-contain" />
+          <h1 className="text-2xl font-extrabold text-slate-900">VitaNova</h1>
+          <p className="text-sm text-slate-500 max-w-xs">{t('auth.needAccount')}</p>
+        </div>
+      )}
+      <div
+        className={`bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 relative ${
+          locked ? 'shadow-sm' : 'shadow-2xl my-auto'
+        }`}
+      >
         {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 p-1 rounded-lg bg-slate-50 border border-slate-200"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {!locked && (
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 p-1 rounded-lg bg-slate-50 border border-slate-200"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Call Prompt Notice */}
         {callPromptMessage && (
@@ -542,6 +562,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </form>
       </div>
+
+      {/* Emergencies never need an account */}
+      {locked && (
+        <div className="mt-5 mb-auto flex items-center gap-2">
+          <a href="tel:999" className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold">
+            {t('em.call999')}
+          </a>
+          <a href="tel:112" className="px-4 py-2 rounded-xl border-2 border-red-600 text-red-700 text-sm font-bold">
+            {t('em.call112')}
+          </a>
+        </div>
+      )}
     </div>
   );
 };

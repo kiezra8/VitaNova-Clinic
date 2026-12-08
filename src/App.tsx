@@ -1267,6 +1267,25 @@ export const App: React.FC = () => {
     document.body.style.backgroundColor = '#ffffff';
   }, []);
 
+  // Everyone needs an account: until someone signs in or signs up, only the sign-in screen
+  // (with the emergency numbers) is shown.
+  const hasAccount = isPatientLoggedIn || isDoctorLoggedIn || isAdmin;
+  if (!hasAccount) {
+    return (
+      <AuthModal
+        isOpen
+        locked
+        onClose={() => {}}
+        initialRole="patient"
+        initialAction="signin"
+        callPromptMessage={null}
+        onPatientLogin={handlePatientLogin}
+        onDoctorLogin={handleDoctorLoginFromModal}
+        onRegisterDoctor={handleRegisterDoctor}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col selection:bg-teal-500 selection:text-white">
       {/* Header */}
@@ -1675,7 +1694,7 @@ export const App: React.FC = () => {
       {bookingWorker && patient && (
         <BookingSheet
           worker={bookingWorker}
-          patient={{ id: patient.id, fullName: patient.fullName, phone: patient.phone, location: patient.location }}
+          patient={{ id: patient.id, fullName: patient.fullName }}
           onClose={() => setBookingWorker(null)}
           onBooked={(msg) => {
             setBookingWorker(null);

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Clock, Building2, Home as HomeIcon, Video, Phone, MessageSquare, RefreshCw, CalendarClock } from 'lucide-react';
+import { CalendarDays, Clock, MessageSquare, RefreshCw, CalendarClock } from 'lucide-react';
 import { HealthcareWorker } from '../../types';
 import {
   Appointment,
@@ -13,6 +13,7 @@ import {
   updateAppointment
 } from '../../lib/appointments';
 import { useLang, shortDay } from '../../lib/i18n';
+import { maskContactInfo } from '../../lib/contactFilter';
 
 interface Props {
   viewer: 'patient' | 'staff' | 'admin';
@@ -29,8 +30,6 @@ const STATUS_STYLE: Record<AppointmentStatus, string> = {
   cancelled: 'bg-slate-100 text-slate-500',
   completed: 'bg-slate-100 text-slate-600'
 };
-
-const MODE_ICON = { clinic: Building2, home: HomeIcon, video: Video };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const SLOTS = Array.from({ length: 24 }, (_, i) => `${pad(7 + Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`); // 07:00 – 18:30
@@ -144,7 +143,6 @@ export const AppointmentsView: React.FC<Props> = ({ viewer, userId, clinicians, 
           {shown.map((a) => {
             const worker = clinicians.find((c) => c.id === a.workerId);
             const workerName = worker?.name || a.workerName;
-            const ModeIcon = MODE_ICON[a.mode] || Building2;
             const otherName = viewer === 'patient' ? workerName : a.patientName;
             const otherPhoto = viewer === 'patient' ? worker?.avatar : undefined;
             const staff = viewer !== 'patient';
@@ -185,10 +183,6 @@ export const AppointmentsView: React.FC<Props> = ({ viewer, userId, clinicians, 
                           {t(`ap.part.${a.dayPart}` as const)}
                         </span>
                       )}
-                      <span className="flex items-center gap-1">
-                        <ModeIcon className="w-4 h-4 text-teal-600" />
-                        {t(`ap.mode.${a.mode}` as const)}
-                      </span>
                     </div>
                   </div>
                   <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLE[a.status] || STATUS_STYLE.requested}`}>
@@ -234,10 +228,9 @@ export const AppointmentsView: React.FC<Props> = ({ viewer, userId, clinicians, 
                   </div>
                 )}
 
-                {(a.reason || a.address) && (
-                  <div className="text-sm text-slate-600 bg-slate-50 rounded-xl px-3 py-2 space-y-0.5">
-                    {a.reason && <p>{a.reason}</p>}
-                    {a.address && <p className="text-slate-500">{a.address}</p>}
+                {a.reason && (
+                  <div className="text-sm text-slate-600 bg-slate-50 rounded-xl px-3 py-2">
+                    <p>{maskContactInfo(a.reason)}</p>
                   </div>
                 )}
 
@@ -324,12 +317,6 @@ export const AppointmentsView: React.FC<Props> = ({ viewer, userId, clinicians, 
                           {t('ap.suggest')}
                         </button>
                       </>
-                    )}
-                    {staff && a.patientPhone && (
-                      <a href={`tel:${a.patientPhone.replace(/\s+/g, '')}`} className={btnSoft}>
-                        <Phone className="w-4 h-4" />
-                        {a.patientPhone}
-                      </a>
                     )}
 
                     {/* Patient actions */}
