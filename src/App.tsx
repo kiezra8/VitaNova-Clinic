@@ -1053,7 +1053,8 @@ export const App: React.FC = () => {
           await db.patients.delete(id);
         }
       );
-      await deletePatientAccount(id);
+      const deletedOnline = await deletePatientAccount(id);
+      if (!deletedOnline) alert(t('acc.deletePending'));
     } catch (err) {
       console.error('[WonaHealth] Account deletion failed', err);
       alert(t('acc.deleteFailed'));

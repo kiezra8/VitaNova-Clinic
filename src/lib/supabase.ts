@@ -178,16 +178,29 @@ export const signInPatient = async (
   return { patient: patientFromProfileRow(row), error: null };
 };
 
-/** Remove a patient's online profile and sign them out */
-export const deletePatientAccount = async (patientId: string) => {
-  // Remove the patient's health data online too, not just the profile
-  await Promise.allSettled([
-    supabase.from('vital_records').delete().eq('member_id', patientId),
-    supabase.from('medical_records').delete().eq('patient_id', patientId),
-    supabase.from('home_care_requests').delete().eq('member_id', patientId)
-  ]);
-  await supabase.from('member_profiles').delete().eq('id', patientId);
+/**
+ * Permanently delete the signed-in patient's account: profile, health records, appointments,
+ * messages, call history and the login itself (database function delete_my_account,
+ * see supabase/migrations/20261225_delete_my_account.sql).
+ * Returns true when the online data was deleted.
+ */
+export const deletePatientAccount = async (patientId: string): Promise<boolean> => {
+  let deleted = false;
+  const { error } = await supabase.rpc('delete_my_account');
+  if (!error) {
+    deleted = true;
+  } else {
+    console.error('[WonaHealth] delete_my_account failed:', error.message);
+    // Older database without the function: remove what the table rules allow
+    await Promise.allSettled([
+      supabase.from('vital_records').delete().eq('member_id', patientId),
+      supabase.from('medical_records').delete().eq('patient_id', patientId),
+      supabase.from('home_care_requests').delete().eq('member_id', patientId),
+      supabase.from('member_profiles').delete().eq('id', patientId)
+    ]);
+  }
   await supabase.auth.signOut();
+  return deleted;
 };
 
 /** Sign out current doctor session */
