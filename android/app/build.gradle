@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId 'com.wonahealth.app'
-        minSdk 21
+        minSdk 24
         targetSdk 35
         // CI passes -PversionCode / -PversionName; local builds use these defaults
         versionCode((project.findProperty('versionCode') ?: '1') as Integer)
