@@ -9,6 +9,9 @@
  * still go through another.
  *
  * Free, no card needed:
+ *   Metered Realtime key pair (relay logins come in the welcome message, "Auto-inject TURN")
+ *     METERED_SK_ID      — sk_id_…     (type: Secret)
+ *     METERED_SK_SECRET  — sk_secret_… (type: Secret)
  *   Metered Open Relay (20 GB/month free) — https://www.metered.ca/tools/openrelay/
  *     METERED_DOMAIN   — e.g. vitanova.metered.live
  *     METERED_API_KEY  — the app's API key (type: Secret)
@@ -26,6 +29,8 @@
  */
 
 interface Env {
+  METERED_SK_ID?: string;
+  METERED_SK_SECRET?: string;
   METERED_DOMAIN?: string;
   METERED_API_KEY?: string;
   TURN_URLS?: string;
@@ -89,6 +94,45 @@ async function meteredIceServers(domain: string, apiKey: string): Promise<Ice[]>
   return clean(data?.iceServers ?? data);
 }
 
+/** Metered Realtime: mint a short token, connect once, read the relay logins from "welcome" */
+let rmsCache: { at: number; ice: Ice[] } | null = null;
+const RMS_CACHE_MS = 60 * 60 * 1000; // logins last ~24h; refresh hourly
+
+async function meteredRealtimeIceServers(skId: string, skSecret: string): Promise<Ice[]> {
+  if (rmsCache && Date.now() - rmsCache.at < RMS_CACHE_MS) return rmsCache.ice;
+  const peer = 'turn-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const { token } = await fetchJson('https://rms.metered.ca/v1/tokens', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${skId}:${skSecret}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ peerId: peer, expiresInSec: 120 })
+  });
+  if (!token) throw new Error('no token');
+  const res: any = await fetch(`https://rms.metered.ca/v1?token=${encodeURIComponent(token)}`, {
+    headers: { Upgrade: 'websocket' }
+  });
+  const ws: any = res.webSocket;
+  if (!ws) throw new Error(`no websocket (HTTP ${res.status})`);
+  ws.accept();
+  const ice = await new Promise<Ice[]>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('welcome timeout')), PROVIDER_TIMEOUT_MS);
+    ws.addEventListener('message', (ev: any) => {
+      try {
+        const msg = JSON.parse(String(ev.data));
+        if (msg?.type !== 'welcome') return;
+        clearTimeout(timer);
+        resolve(clean(msg.metadata?.iceServers));
+      } catch (err) {
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+    ws.addEventListener('close', () => { clearTimeout(timer); reject(new Error('closed before welcome')); });
+  });
+  try { ws.close(1000, 'done'); } catch { /* already closed */ }
+  if (ice.length) rmsCache = { at: Date.now(), ice };
+  return ice;
+}
+
 /** ExpressTURN or any relay with a fixed username/password */
 function staticIceServers(urls: string, username: string, credential: string): Ice[] {
   const list = urls.split(',').map((u) => u.trim()).filter(Boolean);
@@ -136,11 +180,14 @@ export async function onRequestGet(context: { env: Env }): Promise<Response> {
 
   if (v(e.CLOUDFLARE_TURN_KEY_ID) && v(e.CLOUDFLARE_TURN_API_TOKEN))
     jobs.push({ name: 'cloudflare', run: () => cloudflareIceServers(v(e.CLOUDFLARE_TURN_KEY_ID), v(e.CLOUDFLARE_TURN_API_TOKEN)) });
+  if (v(e.METERED_SK_ID) && v(e.METERED_SK_SECRET))
+    jobs.push({ name: 'metered-realtime', run: () => meteredRealtimeIceServers(v(e.METERED_SK_ID), v(e.METERED_SK_SECRET)) });
   if (v(e.METERED_DOMAIN) && v(e.METERED_API_KEY))
     jobs.push({ name: 'metered', run: () => meteredIceServers(v(e.METERED_DOMAIN), v(e.METERED_API_KEY)) });
   if (v(e.TURN_URLS) && v(e.TURN_USERNAME) && v(e.TURN_CREDENTIAL))
     jobs.push({ name: 'static', run: () => staticIceServers(v(e.TURN_URLS), v(e.TURN_USERNAME), v(e.TURN_CREDENTIAL)) });
-  if (v(e.TURN_HOST) && v(e.TURN_SECRET))
+  // Own relay only as a last resort (the old Contabo one is gone)
+  if (!jobs.length && v(e.TURN_HOST) && v(e.TURN_SECRET))
     jobs.push({ name: 'own', run: () => ownRelayIceServers(v(e.TURN_HOST), v(e.TURN_SECRET)) });
 
   if (!jobs.length) return json({ error: 'TURN relay is not configured.' }, 503);
