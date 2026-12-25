@@ -67,6 +67,8 @@ interface ConsultationViewProps {
   directChatClinician?: HealthcareWorker | null;
   defaultTab?: 'directory' | 'chats' | 'calls';
   onBook?: (worker: HealthcareWorker) => void;
+  /** Returns true if the user may contact staff; otherwise asks them to sign in */
+  onNeedAccount?: () => boolean;
 }
 
 const formatMessageTime = (dateStr: string) => {
@@ -146,7 +148,8 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
   onRequestHomeCare,
   directChatClinician = null,
   defaultTab = 'directory',
-  onBook
+  onBook,
+  onNeedAccount
 }) => {
   const { t } = useLang();
   const [viewTab, setViewTab] = useState<ViewTab>(directChatClinician ? 'chats' : defaultTab);
@@ -319,6 +322,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
   // Send message
   const handleSendMessage = async (e: React.FormEvent) => {
+    if (onNeedAccount && !onNeedAccount()) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     if (!chatDraft.trim() || !selectedClinician) return;
     if (hasContactInfo(chatDraft)) {
@@ -367,7 +374,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         setTimeout(() => scrollToBottom(), 100);
       }
     } catch (err) {
-      console.warn('[KIECare] Send message error:', err);
+      console.warn('[Wona] Send message error:', err);
     } finally {
       setIsSending(false);
       inputRef.current?.focus();
@@ -407,7 +414,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
       setRecordingSeconds(0);
       recordingTimerRef.current = setInterval(() => setRecordingSeconds((s) => s + 1), 1000);
     } catch (err) {
-      console.warn('[KIECare] Mic access denied:', err);
+      console.warn('[Wona] Mic access denied:', err);
       alert(t('cd.micNeeded'));
     }
   };
@@ -457,7 +464,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         setTimeout(() => scrollToBottom(), 100);
       }
     } catch (err) {
-      console.warn('[KIECare] Send voice note error:', err);
+      console.warn('[Wona] Send voice note error:', err);
     } finally {
       setIsSending(false);
       setAudioBlob(null);
@@ -516,6 +523,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
 
   const isStaff = currentUserRole === 'doctor';
   const openChatWith = (item: ChatItem) => {
+    if (onNeedAccount && !onNeedAccount()) return;
     setSelectedClinician(
       item.worker || {
         id: item.id,
@@ -631,7 +639,10 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
-                        onClick={() => setSelectedClinician(doc)}
+                        onClick={() => {
+                          if (onNeedAccount && !onNeedAccount()) return;
+                          setSelectedClinician(doc);
+                        }}
                         className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-teal-700 flex items-center justify-center"
                         title={t('act.text')}
                       >

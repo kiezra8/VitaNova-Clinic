@@ -7,10 +7,62 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#FFFFFF" />
-    <meta name="description" content="KIECare: call a doctor, find nearby clinics, book home care and keep your health records." />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>KIECare</title>
+    <title>Wona Health — Talk to a Doctor Online in Uganda, 24/7</title>
+    <meta name="description" content="Wona Health connects you with doctors, nurses and midwives in Uganda by chat, voice or video call, any time. Book appointments, find nearby clinics and keep your health records — in English, Luganda, Swahili, Runyankole, Lusoga and Acholi." />
+    <meta name="keywords" content="online doctor Uganda, telemedicine Uganda, talk to a doctor, video call doctor, home nursing Kampala, midwife, nearby clinics, health records, Wona Health" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://wonahealth.com/" />
+    <meta name="application-name" content="Wona" />
+    <meta name="apple-mobile-web-app-title" content="Wona" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Wona Health" />
+    <meta property="og:url" content="https://wonahealth.com/" />
+    <meta property="og:title" content="Wona Health — Talk to a Doctor Online in Uganda, 24/7" />
+    <meta property="og:description" content="Chat, voice or video call doctors, nurses and midwives any time. Book appointments and find clinics near you." />
+    <meta property="og:image" content="https://wonahealth.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_UG" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Wona Health — Talk to a Doctor Online in Uganda, 24/7" />
+    <meta name="twitter:description" content="Chat, voice or video call doctors, nurses and midwives any time." />
+    <meta name="twitter:image" content="https://wonahealth.com/og-image.png" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "MedicalOrganization",
+          "@id": "https://wonahealth.com/#org",
+          "name": "Wona Health",
+          "url": "https://wonahealth.com/",
+          "logo": "https://wonahealth.com/icon-512.png",
+          "areaServed": { "@type": "Country", "name": "Uganda" },
+          "medicalSpecialty": ["PrimaryCare", "Cardiovascular", "Obstetric", "PhysicalTherapy"],
+          "availableLanguage": ["English", "Luganda", "Swahili", "Runyankole", "Lusoga", "Acholi"]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://wonahealth.com/#website",
+          "url": "https://wonahealth.com/",
+          "name": "Wona Health",
+          "publisher": { "@id": "https://wonahealth.com/#org" },
+          "inLanguage": "en"
+        },
+        {
+          "@type": "WebApplication",
+          "name": "Wona",
+          "url": "https://wonahealth.com/",
+          "applicationCategory": "HealthApplication",
+          "operatingSystem": "Android, iOS, Web",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "UGX" },
+          "publisher": { "@id": "https://wonahealth.com/#org" }
+        }
+      ]
+    }
+    </script>
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
     <link rel="preconnect" href="https://skthogttabcvfvhqujra.supabase.co" crossorigin>
@@ -27,16 +79,28 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
   <body class="h-full antialiased font-sans selection:bg-teal-500 selection:text-white overflow-x-hidden">
-    <div id="vn-splash"><img src="/logo-splash.png" alt="KIECare"><div class="bar"><i></i></div></div>
+    <div id="vn-splash"><img src="/logo-splash.png" alt="Wona"><div class="bar"><i></i></div></div>
     <div id="root" class="h-full"></div>
+    <noscript>
+      <h1>Wona Health — talk to a doctor online in Uganda</h1>
+      <p>Chat, voice or video call doctors, nurses and midwives any time. Book appointments, find nearby clinics and keep your health records.</p>
+      <ul>
+        <li><a href="/services/online-doctor/">Talk to a doctor online</a></li>
+        <li><a href="/services/home-nursing/">Home nursing and carers</a></li>
+        <li><a href="/services/clinics-near-me/">Find clinics near you</a></li>
+        <li><a href="/services/maternal-care/">Midwives and maternal care</a></li>
+        <li><a href="/about/">About Wona Health</a></li>
+        <li><a href="/privacy">Privacy policy</a></li>
+      </ul>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       // Register Service Worker for PWA
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('[KIECare] SW registered:', reg.scope))
-            .catch(err => console.warn('[KIECare] SW registration failed:', err));
+            .then(reg => console.log('[Wona] SW registered:', reg.scope))
+            .catch(err => console.warn('[Wona] SW registration failed:', err));
         });
       }
     </script>

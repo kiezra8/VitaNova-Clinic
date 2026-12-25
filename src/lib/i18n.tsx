@@ -90,8 +90,8 @@ const en = {
 
   // Nearby clinics
   'nc.title': 'Nearby Clinics',
-  'nc.closest': 'Closest KIECare clinics',
-  'nc.all': 'KIECare clinics',
+  'nc.closest': 'Closest Wona clinics',
+  'nc.all': 'Wona clinics',
   'nc.youAreIn': 'You are in',
   'nc.yourArea': 'your current area',
   'nc.showLocation': 'Show my location',
@@ -157,8 +157,8 @@ const en = {
   'acc.deleteFailed': "Could not delete the account. Please try again.",
   'staff.years': "{n} yrs experience",
   'staff.verified': "Verified Clinician",
-  'call.incomingVideo': "KIECare video call",
-  'call.incomingVoice': "KIECare voice call",
+  'call.incomingVideo': "Wona video call",
+  'call.incomingVoice': "Wona voice call",
   'call.decline': "Decline",
   'call.accept': "Accept",
   'cd.yesterday': "Yesterday",
@@ -277,8 +277,8 @@ const en = {
   'adm.uploadFailed': "Upload failed",
   'auth.imgTooBig': "Image size must be under 5MB.",
   'auth.wrongDoctor': "Wrong email or password. Please check the details the admin gave you.",
-  'auth.deactivated': "This doctor account is deactivated or not registered. Please contact the KIECare admin.",
-  'auth.doctorByAdmin': "Doctor accounts are created by the KIECare admin. Please ask the admin for your email and password.",
+  'auth.deactivated': "This doctor account is deactivated or not registered. Please contact the Wona admin.",
+  'auth.doctorByAdmin': "Doctor accounts are created by the Wona admin. Please ask the admin for your email and password.",
   'auth.enterEmailPw': "Enter your email and password.",
   'auth.wrong': "Wrong email or password.",
   'auth.enterName': "Please enter your full name.",
@@ -378,7 +378,7 @@ const en = {
   'mr.role': "Professional role",
   'mr.branch': "Clinic branch / location",
   'mr.saveSign': "Save & sign entry",
-  'mr.summaryTitle': "KIECare patient medical summary",
+  'mr.summaryTitle': "Wona patient medical summary",
   'mr.summaryFor': "Clinical summary for {name}",
   'mr.patientLbl': "Patient:",
   'mr.dobSexLbl': "Date of birth / sex:",
@@ -435,7 +435,8 @@ const en = {
   'ap.sendSuggestion': "Send",
   'ap.acceptTime': "Accept this time",
   'cd.noContacts': "For your safety, phone numbers, emails and WhatsApp links can't be shared. Please keep talking here in the app.",
-  'auth.needAccount': "Sign in or create a free account to use KIECare."
+  'auth.needAccount': "Sign in or create a free account to use Wona.",
+  'auth.signInToContact': "Please sign in or create a free account to call or message staff."
 };
 
 export type TKey = keyof typeof en;
@@ -500,8 +501,8 @@ const lg: Dict = {
   'cd.noDoctors': 'Tewali musawo azuuliddwa.',
   'cd.message': 'Obubaka',
   'nc.title': 'Kiriniki Eziri Okumpi',
-  'nc.closest': 'Kiriniki za KIECare ezikuli okumpi',
-  'nc.all': 'Kiriniki za KIECare',
+  'nc.closest': 'Kiriniki za Wona ezikuli okumpi',
+  'nc.all': 'Kiriniki za Wona',
   'nc.youAreIn': 'Oli mu',
   'nc.yourArea': 'ekitundu kyo',
   'nc.showLocation': 'Laga we ndi',
@@ -558,8 +559,8 @@ const lg: Dict = {
   'acc.deleteFailed': "Tekisobose kusazaamu akawunti. Gezaako nate.",
   'staff.years': "Emyaka {n} egy'obumanyirivu",
   'staff.verified': "Omusawo akakasiddwa",
-  'call.incomingVideo': "Okuyita kwa vidiyo ku KIECare",
-  'call.incomingVoice': "Okuyita kw'eddoboozi ku KIECare",
+  'call.incomingVideo': "Okuyita kwa vidiyo ku Wona",
+  'call.incomingVoice': "Okuyita kw'eddoboozi ku Wona",
   'call.decline': "Gaana",
   'call.accept': "Kkiriza",
   'cd.yesterday': "Jjo",
@@ -678,8 +679,8 @@ const lg: Dict = {
   'adm.uploadFailed': "Okuteeka kugaanye",
   'auth.imgTooBig': "Ekifaananyi kirina okuba wansi wa 5MB.",
   'auth.wrongDoctor': "Email oba ekigambo eky'ekyama si kituufu. Kebera bye bakuwadde.",
-  'auth.deactivated': "Akawunti eno eyimiriziddwa oba tewandiisibwanga. Tuukirira omukulu wa KIECare.",
-  'auth.doctorByAdmin': "Akawunti z'abasawo zikolebwa omukulu wa KIECare. Saba omukulu email n'ekigambo eky'ekyama.",
+  'auth.deactivated': "Akawunti eno eyimiriziddwa oba tewandiisibwanga. Tuukirira omukulu wa Wona.",
+  'auth.doctorByAdmin': "Akawunti z'abasawo zikolebwa omukulu wa Wona. Saba omukulu email n'ekigambo eky'ekyama.",
   'auth.enterEmailPw': "Wandiika email n'ekigambo eky'ekyama.",
   'auth.wrong': "Email oba ekigambo eky'ekyama si kituufu.",
   'auth.enterName': "Wandiika amannya go gonna.",
@@ -779,7 +780,7 @@ const lg: Dict = {
   'mr.role': "Omulimu",
   'mr.branch': "Ettabi ly'eddwaliro",
   'mr.saveSign': "Tereka oteekeko omukono",
-  'mr.summaryTitle': "Ebikwata ku bujjanjabi bw'omulwadde – KIECare",
+  'mr.summaryTitle': "Ebikwata ku bujjanjabi bw'omulwadde – Wona",
   'mr.summaryFor': "Ebikwata ku bujjanjabi bwa {name}",
   'mr.patientLbl': "Omulwadde:",
   'mr.dobSexLbl': "Olunaku lw'okuzaalibwa / ekikula:",
@@ -836,7 +837,8 @@ const lg: Dict = {
   'ap.sendSuggestion': "Weereza",
   'ap.acceptTime': "Kkiriza essaawa eno",
   'cd.noContacts': "Olw'obukuumi bwo, ennamba z'essimu, email ne WhatsApp tebiweerezebwa. Mweyogerere wano mu app.",
-  'auth.needAccount': "Yingira oba ggulawo akawunti ey'obwereere okukozesa KIECare."
+  'auth.needAccount': "Yingira oba ggulawo akawunti ey'obwereere okukozesa Wona.",
+  'auth.signInToContact': "Sooka oyingire oba ggulawo akawunti ey'obwereere okukuba essimu oba okuweereza obubaka eri abasawo."
 };
 
 const sw: Dict = {
@@ -898,8 +900,8 @@ const sw: Dict = {
   'cd.noDoctors': 'Hakuna daktari aliyepatikana.',
   'cd.message': 'Ujumbe',
   'nc.title': 'Kliniki za Karibu',
-  'nc.closest': 'Kliniki za KIECare zilizo karibu',
-  'nc.all': 'Kliniki za KIECare',
+  'nc.closest': 'Kliniki za Wona zilizo karibu',
+  'nc.all': 'Kliniki za Wona',
   'nc.youAreIn': 'Uko',
   'nc.yourArea': 'eneo lako',
   'nc.showLocation': 'Onyesha mahali nilipo',
@@ -957,8 +959,8 @@ const sw: Dict = {
   'acc.deleteFailed': "Imeshindikana kufuta akaunti. Tafadhali jaribu tena.",
   'staff.years': "Uzoefu wa miaka {n}",
   'staff.verified': "Mhudumu aliyethibitishwa",
-  'call.incomingVideo': "Simu ya video ya KIECare",
-  'call.incomingVoice': "Simu ya sauti ya KIECare",
+  'call.incomingVideo': "Simu ya video ya Wona",
+  'call.incomingVoice': "Simu ya sauti ya Wona",
   'call.decline': "Kataa",
   'call.accept': "Pokea",
   'cd.yesterday': "Jana",
@@ -1077,8 +1079,8 @@ const sw: Dict = {
   'adm.uploadFailed': "Kupakia kumeshindikana",
   'auth.imgTooBig': "Picha lazima iwe chini ya 5MB.",
   'auth.wrongDoctor': "Barua pepe au nenosiri si sahihi. Angalia maelezo uliyopewa na msimamizi.",
-  'auth.deactivated': "Akaunti hii imezimwa au haijasajiliwa. Wasiliana na msimamizi wa KIECare.",
-  'auth.doctorByAdmin': "Akaunti za madaktari huundwa na msimamizi wa KIECare. Muulize msimamizi barua pepe na nenosiri.",
+  'auth.deactivated': "Akaunti hii imezimwa au haijasajiliwa. Wasiliana na msimamizi wa Wona.",
+  'auth.doctorByAdmin': "Akaunti za madaktari huundwa na msimamizi wa Wona. Muulize msimamizi barua pepe na nenosiri.",
   'auth.enterEmailPw': "Weka barua pepe na nenosiri.",
   'auth.wrong': "Barua pepe au nenosiri si sahihi.",
   'auth.enterName': "Tafadhali weka jina lako kamili.",
@@ -1178,7 +1180,7 @@ const sw: Dict = {
   'mr.role': "Kazi",
   'mr.branch': "Tawi la kliniki",
   'mr.saveSign': "Hifadhi na utie sahihi",
-  'mr.summaryTitle': "Muhtasari wa matibabu ya mgonjwa – KIECare",
+  'mr.summaryTitle': "Muhtasari wa matibabu ya mgonjwa – Wona",
   'mr.summaryFor': "Muhtasari wa matibabu wa {name}",
   'mr.patientLbl': "Mgonjwa:",
   'mr.dobSexLbl': "Tarehe ya kuzaliwa / jinsia:",
@@ -1235,7 +1237,8 @@ const sw: Dict = {
   'ap.sendSuggestion': "Tuma",
   'ap.acceptTime': "Kubali wakati huu",
   'cd.noContacts': "Kwa usalama wako, namba za simu, barua pepe na viungo vya WhatsApp haviwezi kutumwa. Tafadhali endeleeni kuzungumza hapa kwenye programu.",
-  'auth.needAccount': "Ingia au fungua akaunti ya bure kutumia KIECare."
+  'auth.needAccount': "Ingia au fungua akaunti ya bure kutumia Wona.",
+  'auth.signInToContact': "Tafadhali ingia au fungua akaunti ya bure ili kupiga simu au kutuma ujumbe kwa wahudumu."
 };
 
 const nyn: Dict = {
@@ -1297,8 +1300,8 @@ const nyn: Dict = {
   'cd.noDoctors': 'Tihariho mushaho azoorwe.',
   'cd.message': 'Obutumwa',
   'nc.title': 'Amarwariro Agari Haihi',
-  'nc.closest': 'Amarwariro ga KIECare agari haihi',
-  'nc.all': 'Amarwariro ga KIECare',
+  'nc.closest': 'Amarwariro ga Wona agari haihi',
+  'nc.all': 'Amarwariro ga Wona',
   'nc.youAreIn': 'Ori omu',
   'nc.yourArea': 'ekicweka kyawe',
   'nc.showLocation': 'Yoreka ahu ndi',
@@ -1355,8 +1358,8 @@ const nyn: Dict = {
   'acc.deleteFailed': "Tikibaasize kusiimuraho akaunti. Ongera ogyezeho.",
   'staff.years': "Emyaka {n} y'obumanyirizi",
   'staff.verified': "Omushaho ohamiibwe",
-  'call.incomingVideo': "Okweta kwa vidiyo aha KIECare",
-  'call.incomingVoice': "Okweta kw'eiraka aha KIECare",
+  'call.incomingVideo': "Okweta kwa vidiyo aha Wona",
+  'call.incomingVoice': "Okweta kw'eiraka aha Wona",
   'call.decline': "Yanga",
   'call.accept': "Ikiriza",
   'cd.yesterday': "Nyomwabazyo",
@@ -1475,8 +1478,8 @@ const nyn: Dict = {
   'adm.uploadFailed': "Kwohereza kwayanga",
   'auth.imgTooBig': "Ekishushani kishemereire kuba ahansi ya 5MB.",
   'auth.wrongDoctor': "Email nari ekigambo eky'ekyama tikiri kihikire. Reeba ebi omukuru yaakuhaire.",
-  'auth.deactivated': "Akaunti egi neyemerezibwe nari teyahandiikirwe. Shaba omukuru wa KIECare.",
-  'auth.doctorByAdmin': "Akaunti z'abashaho zikorwa omukuru wa KIECare. Shaba omukuru email n'ekigambo eky'ekyama.",
+  'auth.deactivated': "Akaunti egi neyemerezibwe nari teyahandiikirwe. Shaba omukuru wa Wona.",
+  'auth.doctorByAdmin': "Akaunti z'abashaho zikorwa omukuru wa Wona. Shaba omukuru email n'ekigambo eky'ekyama.",
   'auth.enterEmailPw': "Handiika email n'ekigambo eky'ekyama.",
   'auth.wrong': "Email nari ekigambo eky'ekyama tikiri kihikire.",
   'auth.enterName': "Handiika amaziina gaawe goona.",
@@ -1576,7 +1579,7 @@ const nyn: Dict = {
   'mr.role': "Omurimo",
   'mr.branch': "Etabi ry'irwariro",
   'mr.saveSign': "Biika oteho omukono",
-  'mr.summaryTitle': "Ebikwatiraine n'obujanjabi bw'omurwaire – KIECare",
+  'mr.summaryTitle': "Ebikwatiraine n'obujanjabi bw'omurwaire – Wona",
   'mr.summaryFor': "Ebikwatiraine n'obujanjabi bwa {name}",
   'mr.patientLbl': "Omurwaire:",
   'mr.dobSexLbl': "Eizooba ry'okuzaarwa / ekikazi:",
@@ -1633,7 +1636,8 @@ const nyn: Dict = {
   'ap.sendSuggestion': "Ohereze",
   'ap.acceptTime': "Ikiriza eshaaha egi",
   'cd.noContacts': "Ahabw'oburinzi bwawe, enamba z'esimu, email na WhatsApp tibirikwoherezibwa. Mugumizemu kugamba hanu omu app.",
-  'auth.needAccount': "Taahamu nari kora akaunti y'obusha kukozesa KIECare."
+  'auth.needAccount': "Taahamu nari kora akaunti y'obusha kukozesa Wona.",
+  'auth.signInToContact': "Banza otaahemu nari kora akaunti y'obusha kuteera esimu nari kuhereza obutumwa aha bashaho."
 };
 
 const xog: Dict = {
@@ -1695,8 +1699,8 @@ const xog: Dict = {
   'cd.noDoctors': 'Tewali musawo azuuliibwe.',
   'cd.message': 'Obubaka',
   'nc.title': 'Amalwaliro Agali Okumpi',
-  'nc.closest': 'Amalwaliro ga KIECare agali okumpi',
-  'nc.all': 'Amalwaliro ga KIECare',
+  'nc.closest': 'Amalwaliro ga Wona agali okumpi',
+  'nc.all': 'Amalwaliro ga Wona',
   'nc.youAreIn': 'Oli mu',
   'nc.yourArea': 'ekitundu kyo',
   'nc.showLocation': 'Laga gye ndi',
@@ -1753,8 +1757,8 @@ const xog: Dict = {
   'acc.deleteFailed': "Tekisobosese kusangulawo akaunti. Gezaku nate.",
   'staff.years': "Emyaka {n} egy'obumanyirivu",
   'staff.verified': "Omusawo akakasibwa",
-  'call.incomingVideo': "Okuyita kwa vidiyo ku KIECare",
-  'call.incomingVoice': "Okuyita kw'eddoboozi ku KIECare",
+  'call.incomingVideo': "Okuyita kwa vidiyo ku Wona",
+  'call.incomingVoice': "Okuyita kw'eddoboozi ku Wona",
   'call.decline': "Gaana",
   'call.accept': "Ikiriza",
   'cd.yesterday': "Ejjo",
@@ -1873,8 +1877,8 @@ const xog: Dict = {
   'adm.uploadFailed': "Okuteeka kugaanye",
   'auth.imgTooBig': "Ekifaananyi kirina okuba wansi wa 5MB.",
   'auth.wrongDoctor': "Email oba ekigambo eky'ekyama si kituufu. Kebera bye bakuwaire.",
-  'auth.deactivated': "Akaunti eno eyimiriziibwe oba tewandiikibwanga. Tuukirira omukulu wa KIECare.",
-  'auth.doctorByAdmin': "Akaunti z'abasawo zikolebwa omukulu wa KIECare. Saba omukulu email n'ekigambo eky'ekyama.",
+  'auth.deactivated': "Akaunti eno eyimiriziibwe oba tewandiikibwanga. Tuukirira omukulu wa Wona.",
+  'auth.doctorByAdmin': "Akaunti z'abasawo zikolebwa omukulu wa Wona. Saba omukulu email n'ekigambo eky'ekyama.",
   'auth.enterEmailPw': "Wandiika email n'ekigambo eky'ekyama.",
   'auth.wrong': "Email oba ekigambo eky'ekyama si kituufu.",
   'auth.enterName': "Wandiika amaanya go gonagona.",
@@ -1974,7 +1978,7 @@ const xog: Dict = {
   'mr.role': "Omulimu",
   'mr.branch': "Etabi ly'edwaliro",
   'mr.saveSign': "Tereka oteekeko omukono",
-  'mr.summaryTitle': "Ebikwata ku bujjanjabi bw'omulwaire – KIECare",
+  'mr.summaryTitle': "Ebikwata ku bujjanjabi bw'omulwaire – Wona",
   'mr.summaryFor': "Ebikwata ku bujjanjabi bwa {name}",
   'mr.patientLbl': "Omulwaire:",
   'mr.dobSexLbl': "Olunaku lw'okuzaalibwa / ekikula:",
@@ -2031,7 +2035,8 @@ const xog: Dict = {
   'ap.sendSuggestion': "Weereza",
   'ap.acceptTime': "Ikiriza esaawa eno",
   'cd.noContacts': "Olw'obukuumi bwo, ennamba z'esimu, email ne WhatsApp tebiweerezebwa. Mwebaze wano mu app.",
-  'auth.needAccount': "Yingira oba ggulawo akaunti ey'obwereere okukozesa KIECare."
+  'auth.needAccount': "Yingira oba ggulawo akaunti ey'obwereere okukozesa Wona.",
+  'auth.signInToContact': "Sooka oyingire oba ggulawo akaunti ey'obwereere okukuba essimu oba okutuma obubaka eri abasawo."
 };
 
 const ach: Dict = {
@@ -2093,8 +2098,8 @@ const ach: Dict = {
   'cd.noDoctors': 'Dakta pe ki nongo.',
   'cd.message': 'Kwena',
   'nc.title': 'Kliniki ma Cok',
-  'nc.closest': 'Kliniki me KIECare ma cok',
-  'nc.all': 'Kliniki me KIECare',
+  'nc.closest': 'Kliniki me Wona ma cok',
+  'nc.all': 'Kliniki me Wona',
   'nc.youAreIn': 'Itye i',
   'nc.yourArea': 'kabedo ni',
   'nc.showLocation': 'Nyut ka ma atye iye',
@@ -2151,8 +2156,8 @@ const ach: Dict = {
   'acc.deleteFailed': "Pe otwere kwanyo akaunt. Tem doki.",
   'staff.years': "Mwaka {n} me ngec",
   'staff.verified': "Lacwec ma kimoko",
-  'call.incomingVideo': "Cwak me video i KIECare",
-  'call.incomingVoice': "Cwak me dwan i KIECare",
+  'call.incomingVideo': "Cwak me video i Wona",
+  'call.incomingVoice': "Cwak me dwan i Wona",
   'call.decline': "Kwer",
   'call.accept': "Ye",
   'cd.yesterday': "Lawoo",
@@ -2271,8 +2276,8 @@ const ach: Dict = {
   'adm.uploadFailed': "Keto pe otime",
   'auth.imgTooBig': "Cal myero obed piny me 5MB.",
   'auth.wrongDoctor': "Email nyo lok me mung pe atir. Nen lok ma lalo omiyo.",
-  'auth.deactivated': "Akaunt man ki juko nyo pe ki coyo. Kwac lalo me KIECare.",
-  'auth.doctorByAdmin': "Lalo me KIECare aye yubo akaunt pa daktar. Peny lalo pi email ki lok me mung.",
+  'auth.deactivated': "Akaunt man ki juko nyo pe ki coyo. Kwac lalo me Wona.",
+  'auth.doctorByAdmin': "Lalo me Wona aye yubo akaunt pa daktar. Peny lalo pi email ki lok me mung.",
   'auth.enterEmailPw': "Coo email ki lok me mung.",
   'auth.wrong': "Email nyo lok me mung pe atir.",
   'auth.enterName': "Coo nyingi ducu.",
@@ -2372,7 +2377,7 @@ const ach: Dict = {
   'mr.role': "Tic",
   'mr.branch': "Bad klinik",
   'mr.saveSign': "Gwok ki ket cingi",
-  'mr.summaryTitle': "Lok macek me yat pa latwo – KIECare",
+  'mr.summaryTitle': "Lok macek me yat pa latwo – Wona",
   'mr.summaryFor': "Lok macek me yat pa {name}",
   'mr.patientLbl': "Latwo:",
   'mr.dobSexLbl': "Nino me nywal / kit kom:",
@@ -2429,7 +2434,8 @@ const ach: Dict = {
   'ap.sendSuggestion': "Cwal",
   'ap.acceptTime': "Ye cawa man",
   'cd.noContacts': "Pi gwoko kwori, namba me cim, email ki WhatsApp pe ki cwalo. Wumede lok kany i app.",
-  'auth.needAccount': "Donyo nyo yub akaunt me nono me tic ki KIECare."
+  'auth.needAccount': "Donyo nyo yub akaunt me nono me tic ki Wona.",
+  'auth.signInToContact': "Tim ber i dony onyo i yub akaunt me nono me goyo cim onyo cwalo kwena bot lutic."
 };
 
 const DICTS: Record<Lang, Dict> = { en, lg, sw, nyn, xog, ach };

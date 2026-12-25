@@ -1,5 +1,5 @@
 /**
- * KIECare — our own 1:1 video / voice calling engine.
+ * Wona — our own 1:1 video / voice calling engine.
  *
  * Media (camera + microphone) flows directly between the two devices using the
  * browser's built-in WebRTC. Supabase Realtime Broadcast is used only to pass the

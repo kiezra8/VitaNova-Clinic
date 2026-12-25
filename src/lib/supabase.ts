@@ -1,5 +1,5 @@
 import { maskContactInfo } from './contactFilter';
-// KIECare — Supabase Client
+// Wona — Supabase Client
 // Project: skthogttabcvfvhqujra (https://skthogttabcvfvhqujra.supabase.co)
 // Free tier: 500MB DB, 50k MAU, 1GB storage, 2GB bandwidth/month — no subscription needed
 
@@ -131,7 +131,7 @@ export const patientFromProfileRow = (r: Record<string, any>) => ({
 /** Save a patient's profile to Supabase (member_profiles) */
 export const savePatientProfile = async (patient: Record<string, any>) => {
   const { error } = await supabase.from('member_profiles').upsert(profileRowFromPatient(patient), { onConflict: 'id' });
-  if (error) console.error('[KIECare] savePatientProfile error:', error.message);
+  if (error) console.error('[Wona] savePatientProfile error:', error.message);
   return !error;
 };
 
@@ -223,7 +223,7 @@ export const fetchClinicians = async (includeInactive = false) => {
   const { data, error } = await query.order('rating', { ascending: false });
 
   if (error) {
-    console.error('[KIECare] fetchClinicians error:', error.message);
+    console.error('[Wona] fetchClinicians error:', error.message);
     return null;
   }
 
@@ -334,7 +334,7 @@ export const upsertClinician = async (
         .upload(filePath, photoFile, { upsert: true, contentType: photoFile.type });
 
       if (uploadError) {
-        console.warn('[KIECare] Photo storage upload notice:', uploadError.message);
+        console.warn('[Wona] Photo storage upload notice:', uploadError.message);
       } else {
         const { data: urlData } = supabase.storage
           .from('vitanova-assets')
@@ -344,7 +344,7 @@ export const upsertClinician = async (
         }
       }
     } catch (e) {
-      console.warn('[KIECare] Storage upload caught exception:', e);
+      console.warn('[Wona] Storage upload caught exception:', e);
     }
   }
 
@@ -388,7 +388,7 @@ export const upsertClinician = async (
     .single();
 
   if (error) {
-    console.error('[KIECare] upsertClinician error:', error.message);
+    console.error('[Wona] upsertClinician error:', error.message);
     return { data: row, error: error.message };
   }
 
@@ -441,7 +441,7 @@ export const pushVitalRecord = async (memberId: string, vital: Record<string, an
     .single();
 
   if (error) {
-    console.error('[KIECare] pushVitalRecord error:', error.message);
+    console.error('[Wona] pushVitalRecord error:', error.message);
     return null;
   }
   return data;
@@ -464,7 +464,7 @@ export const pushMedicalRecord = async (r: Record<string, any>) => {
     },
     { onConflict: 'id' }
   );
-  if (error) console.error('[KIECare] pushMedicalRecord error:', error.message);
+  if (error) console.error('[Wona] pushMedicalRecord error:', error.message);
 };
 
 export const fetchMedicalRecords = async (patientId: string) => {
@@ -487,7 +487,7 @@ export const fetchVitalRecords = async (memberId: string) => {
     .limit(100);
 
   if (error) {
-    console.error('[KIECare] fetchVitalRecords error:', error.message);
+    console.error('[Wona] fetchVitalRecords error:', error.message);
     return null;
   }
   return data;
@@ -516,7 +516,7 @@ export const sendConsultationMessage = async (
     .single();
 
   if (error) {
-    console.error('[KIECare] sendConsultationMessage error:', error.message);
+    console.error('[Wona] sendConsultationMessage error:', error.message);
     return null;
   }
   return data;
@@ -531,7 +531,7 @@ export const fetchConsultationHistory = async (memberId: string, clinicianId: st
     .order('sent_at', { ascending: true });
 
   if (error) {
-    console.error('[KIECare] fetchConsultationHistory error:', error.message);
+    console.error('[Wona] fetchConsultationHistory error:', error.message);
     return null;
   }
   return data;
@@ -558,7 +558,7 @@ export const pushHomeCareRequest = async (memberId: string, request: Record<stri
     .single();
 
   if (error) {
-    console.error('[KIECare] pushHomeCareRequest error:', error.message);
+    console.error('[Wona] pushHomeCareRequest error:', error.message);
     return null;
   }
   return data;
@@ -587,7 +587,7 @@ export const upsertMemberProfile = async (profile: Record<string, any>) => {
     .single();
 
   if (error) {
-    console.error('[KIECare] upsertMemberProfile error:', error.message);
+    console.error('[Wona] upsertMemberProfile error:', error.message);
     return null;
   }
   return data;
@@ -644,7 +644,7 @@ export const pushSyncBatch = async (items: any[]) => {
     .select('id');
 
   if (error) {
-    console.error('[KIECare] pushSyncBatch error:', error.message);
+    console.error('[Wona] pushSyncBatch error:', error.message);
     return { processed: [] };
   }
 
@@ -665,7 +665,7 @@ export const pushSyncBatch = async (items: any[]) => {
         );
       }
     } catch (err) {
-      console.warn('[KIECare] Entity push error for', item.entity, err);
+      console.warn('[Wona] Entity push error for', item.entity, err);
     }
   }
 
@@ -686,7 +686,7 @@ export const fetchEducationArticles = async () => {
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error('[KIECare] fetchEducationArticles error:', error.message);
+    console.error('[Wona] fetchEducationArticles error:', error.message);
     return null;
   }
   return data;
@@ -713,7 +713,7 @@ export const upsertEducationVideo = async (opts: {
       .upload(filePath, opts.videoFile, { upsert: true, contentType: opts.videoFile.type || 'video/mp4' });
 
     if (uploadError) {
-      console.warn('[KIECare] Video upload error:', uploadError.message);
+      console.warn('[Wona] Video upload error:', uploadError.message);
       return { videoUrl: null, error: uploadError.message };
     }
 
@@ -750,7 +750,7 @@ export const upsertEducationVideo = async (opts: {
       }, { onConflict: 'id' });
 
     if (dbError) {
-      console.warn('[KIECare] education_articles upsert error:', dbError.message);
+      console.warn('[Wona] education_articles upsert error:', dbError.message);
     }
 
     return { videoUrl: publicVideoUrl, error: null };
@@ -843,7 +843,7 @@ export const sendCallSignal = async (opts: {
     }
     return res.data;
   } catch (err) {
-    console.warn('[KIECare] sendCallSignal network error:', err);
+    console.warn('[Wona] sendCallSignal network error:', err);
     return null;
   }
 };
@@ -891,7 +891,7 @@ export const fetchRecentCallSignals = async (
     }
     return results;
   } catch (err) {
-    console.warn('[KIECare] fetchRecentCallSignals error:', err);
+    console.warn('[Wona] fetchRecentCallSignals error:', err);
     return [];
   }
 };
@@ -1200,7 +1200,7 @@ export const sendMessage = async (opts: {
     .single();
 
   if (error) {
-    console.error('[KIECare] sendMessage error:', error.message);
+    console.error('[Wona] sendMessage error:', error.message);
     return null;
   }
   return mapDbRowToChatMessage(data);
@@ -1219,7 +1219,7 @@ export const fetchMessages = async (
     .limit(limit);
 
   if (error) {
-    console.error('[KIECare] fetchMessages error:', error.message);
+    console.error('[Wona] fetchMessages error:', error.message);
     return [];
   }
   return (data || []).map(mapDbRowToChatMessage);
@@ -1373,7 +1373,7 @@ export const createCallLog = async (opts: {
     .single();
 
   if (error) {
-    console.error('[KIECare] createCallLog error:', error.message);
+    console.error('[Wona] createCallLog error:', error.message);
     return null;
   }
   return mapDbRowToCallLog(data);
@@ -1494,7 +1494,7 @@ export interface NearbyClinic {
 export const DEFAULT_NEARBY_CLINICS: NearbyClinic[] = [
   {
     id: 'clinic_vitanova_main',
-    name: 'KIECare Medical Centre',
+    name: 'Wona Medical Centre',
     address: 'Plot 14 Lumumba Avenue, Nakasero',
     city: 'Kampala',
     latitude: 0.3204,

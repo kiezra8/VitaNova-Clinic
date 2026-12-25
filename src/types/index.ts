@@ -1,4 +1,4 @@
-// KIECare - Core Healthcare Domain Types
+// Wona - Core Healthcare Domain Types
 
 export type UserRole = 'patient' | 'doctor' | 'nurse' | 'midwife' | 'physiotherapist' | 'admin';
 

@@ -138,7 +138,7 @@ const list = async (column?: 'member_id' | 'assigned_worker_id', value?: string)
   if (column && value) q = q.eq(column, value);
   const { data, error } = await q.order('scheduled_date', { ascending: true }).limit(300);
   if (error) {
-    console.warn('[KIECare] appointments load failed:', error.message);
+    console.warn('[Wona] appointments load failed:', error.message);
     return [];
   }
   return (data || []).map(fromRow);

@@ -6,12 +6,12 @@ const NARRATION_SCRIPT = `Welcome. My name is Ezra. And this is the genesis of o
 It started with a question that kept me up at night: Why do so many people get sick and never find out why?
 Not because medicine doesn't have the answers.
 But because the answers were locked away in textbooks, in clinics, behind appointments that take weeks to get.
-We built KIECare to change that.
+We built Wona to change that.
 Every disease known to mankind. Every symptom. Every treatment. Every prevention strategy.
 Explained in plain language. Available to you right now.
 This is not just a health app.
 This is a revolution in how Africa understands its own health.
-Welcome to KIECare. Welcome to the future of your health.`;
+Welcome to Wona. Welcome to the future of your health.`;
 
 const SCRIPT_CHUNKS = NARRATION_SCRIPT.split('\n').filter(l => l.trim().length > 0);
 
@@ -297,7 +297,7 @@ export const KiEzraAvatarPlayer: React.FC<KiEzraAvatarPlayerProps> = ({ onNaviga
               }}
             >
               {!hasStarted ? (
-                <p className="text-[11px] text-slate-500 italic">Press play to hear K.I Ezra narrate the story of KIECare…</p>
+                <p className="text-[11px] text-slate-500 italic">Press play to hear K.I Ezra narrate the story of Wona…</p>
               ) : currentLine ? (
                 <p className="text-[11px] text-white leading-relaxed font-medium">{currentLine}</p>
               ) : isFinished ? (
@@ -367,7 +367,7 @@ export const KiEzraAvatarPlayer: React.FC<KiEzraAvatarPlayerProps> = ({ onNaviga
               )}
             </div>
 
-            <p className="text-[9px] text-slate-600">Diseases Known to Mankind · KIECare HealthTube</p>
+            <p className="text-[9px] text-slate-600">Diseases Known to Mankind · Wona HealthTube</p>
           </div>
         </div>
 
