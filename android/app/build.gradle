@@ -9,12 +9,12 @@ if (keystoreFile.exists()) keystoreProps.load(new FileInputStream(keystoreFile))
 
 android {
     namespace 'com.wonahealth.app'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.kiecare'
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         // CI passes -PversionCode / -PversionName; local builds use these defaults
         versionCode((project.findProperty('versionCode') ?: '1') as Integer)
         versionName((project.findProperty('versionName') ?: '1.0.0') as String)
