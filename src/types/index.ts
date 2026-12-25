@@ -1,4 +1,4 @@
-// VitaNova Clinic - Core Healthcare Domain Types
+// KIECare - Core Healthcare Domain Types
 
 export type UserRole = 'patient' | 'doctor' | 'nurse' | 'midwife' | 'physiotherapist' | 'admin';
 

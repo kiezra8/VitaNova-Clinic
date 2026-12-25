@@ -1,4 +1,4 @@
-// VitaNova Clinic - Dedicated Local-First Synchronization Engine
+// KIECare - Dedicated Local-First Synchronization Engine
 import { db, getDeviceId } from './db';
 import { networkSentinel } from './network';
 import { pushSyncBatch, fetchVitalRecords, isSupabaseReady } from './supabase';
@@ -115,7 +115,7 @@ class VitaNovaSyncEngine {
     };
 
     await db.syncOutbox.add(item);
-    console.log(`[VitaNova Sync] Queued ${action} on ${entity} into local outbox:`, item);
+    console.log(`[KIECare Sync] Queued ${action} on ${entity} into local outbox:`, item);
     this.notify();
 
     // If online, immediately initiate sync
@@ -129,12 +129,12 @@ class VitaNovaSyncEngine {
   // Master synchronization routine
   public async triggerSync(triggerReason: string = 'manual'): Promise<{ success: boolean; syncedCount: number; errors: string[] }> {
     if (this.isSynchronizing) {
-      console.log('[VitaNova Sync] Sync already in progress, skipping trigger:', triggerReason);
+      console.log('[KIECare Sync] Sync already in progress, skipping trigger:', triggerReason);
       return { success: false, syncedCount: 0, errors: ['Sync already in progress'] };
     }
 
     if (!networkSentinel.isOnline()) {
-      console.log('[VitaNova Sync] Offline: aborting sync trigger:', triggerReason);
+      console.log('[KIECare Sync] Offline: aborting sync trigger:', triggerReason);
       this.notify();
       return { success: false, syncedCount: 0, errors: ['Currently offline'] };
     }
@@ -155,7 +155,7 @@ class VitaNovaSyncEngine {
         .sortBy('clientTimestamp');
 
       if (pendingItems.length > 0) {
-        console.log(`[VitaNova Sync] Pushing ${pendingItems.length} queued changes to server...`);
+        console.log(`[KIECare Sync] Pushing ${pendingItems.length} queued changes to server...`);
 
         // Mark items as syncing locally
         for (const item of pendingItems) {
@@ -219,7 +219,7 @@ class VitaNovaSyncEngine {
       localStorage.setItem('vitanova_last_synced_time', this.lastSyncedTime);
 
     } catch (err: any) {
-      console.warn('[VitaNova Sync] Synchronization error:', err);
+      console.warn('[KIECare Sync] Synchronization error:', err);
       errors.push(err.message || 'Network communication failure');
     } finally {
       this.isSynchronizing = false;
@@ -279,9 +279,9 @@ class VitaNovaSyncEngine {
         }
       }
 
-      console.log('[VitaNova Sync] Pull step completed successfully.');
+      console.log('[KIECare Sync] Pull step completed successfully.');
     } catch (err) {
-      console.warn('[VitaNova Sync] Pull step warning (non-fatal):', err);
+      console.warn('[KIECare Sync] Pull step warning (non-fatal):', err);
     }
   }
 
@@ -299,7 +299,7 @@ class VitaNovaSyncEngine {
           break;
       }
     } catch (err) {
-      console.warn(`[VitaNova Sync] Error marking local entity ${entity}:${entityId} synced:`, err);
+      console.warn(`[KIECare Sync] Error marking local entity ${entity}:${entityId} synced:`, err);
     }
   }
 }

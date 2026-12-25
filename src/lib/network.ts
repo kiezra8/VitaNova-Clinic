@@ -1,4 +1,4 @@
-// VitaNova Clinic - Network Sentinel & Connectivity Detector
+// KIECare - Network Sentinel & Connectivity Detector
 import { NetworkState } from '../types';
 
 type NetworkCallback = (state: NetworkState, isSimulated: boolean) => void;
@@ -45,7 +45,7 @@ class NetworkSentinel {
 
   public setSimulatedOffline(simulated: boolean) {
     this.simulatedOffline = simulated;
-    console.log(`[VitaNova Network] Simulation mode changed: Offline = ${simulated}`);
+    console.log(`[KIECare Network] Simulation mode changed: Offline = ${simulated}`);
     this.notifyListeners();
   }
 
@@ -64,12 +64,12 @@ class NetworkSentinel {
   }
 
   private handleBrowserOnlineEvent() {
-    console.log('[VitaNova Network] Browser online event fired. Verifying with health ping...');
+    console.log('[KIECare Network] Browser online event fired. Verifying with health ping...');
     this.verifyActualConnectivity();
   }
 
   private handleBrowserOfflineEvent() {
-    console.log('[VitaNova Network] Browser offline event fired.');
+    console.log('[KIECare Network] Browser offline event fired.');
     this.currentState = 'offline';
     this.notifyListeners();
   }

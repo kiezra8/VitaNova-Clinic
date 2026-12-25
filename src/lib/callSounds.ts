@@ -1,4 +1,4 @@
-// VitaNova Clinic — Web Audio API Call Sounds Engine
+// KIECare — Web Audio API Call Sounds Engine
 // Uses pure procedural Web Audio API synthesis: zero external MP3s, zero CORS issues, zero lag.
 
 let audioCtx: AudioContext | null = null;

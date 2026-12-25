@@ -126,13 +126,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           whatsapp: '+256 772 888 888',
           email: 'israelezrakisakye@gmail.com',
           inAppCallRoom: 'vitanova-doc-israel-kisakye',
-          bio: 'Chief Medical Officer at VitaNova Clinic. Lead Telehealth Consultant and Clinical Director.',
+          bio: 'Chief Medical Officer at KIECare. Lead Telehealth Consultant and Clinical Director.',
           languages: ['English', 'Luganda'],
           rating: 5.0,
           reviewCount: 180,
           registrationNumber: 'UMDPC-MED-2010-3104',
           education: 'MBChB (Makerere University), MSc Telemedicine (Edinburgh)',
-          hospitalAffiliation: 'VitaNova Central Nakawa Clinic & Mulago Referral',
+          hospitalAffiliation: 'KIECare Central Nakawa Clinic & Mulago Referral',
           conditionsTreated: [
             'Cardiovascular & Hypertension Therapy',
             'Family Health Consultation',
@@ -260,7 +260,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
       }
     } catch (err: any) {
-      console.warn('[VitaNova Auth Error]:', err);
+      console.warn('[KIECare Auth Error]:', err);
       setErrorMessage(err?.message || t('auth.error'));
     } finally {
       setLoading(false);
@@ -276,7 +276,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       {locked && (
         <div className="flex flex-col items-center text-center gap-2 mb-5 mt-auto">
           <img src="/logo-emblem.png" alt="" className="w-16 h-16 object-contain" />
-          <h1 className="text-2xl font-extrabold text-slate-900">VitaNova</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">KIECare</h1>
           <p className="text-sm text-slate-500 max-w-xs">{t('auth.needAccount')}</p>
         </div>
       )}

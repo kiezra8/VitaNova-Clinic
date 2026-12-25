@@ -7,10 +7,10 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#FFFFFF" />
-    <meta name="description" content="VitaNova Clinic: call a doctor, find nearby clinics, book home care and keep your health records." />
+    <meta name="description" content="KIECare: call a doctor, find nearby clinics, book home care and keep your health records." />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>VitaNova</title>
+    <title>KIECare</title>
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
     <link rel="preconnect" href="https://skthogttabcvfvhqujra.supabase.co" crossorigin>
@@ -27,7 +27,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
   <body class="h-full antialiased font-sans selection:bg-teal-500 selection:text-white overflow-x-hidden">
-    <div id="vn-splash"><img src="/logo-splash.png" alt="VitaNova"><div class="bar"><i></i></div></div>
+    <div id="vn-splash"><img src="/logo-splash.png" alt="KIECare"><div class="bar"><i></i></div></div>
     <div id="root" class="h-full"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
@@ -35,8 +35,8 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('[VitaNova] SW registered:', reg.scope))
-            .catch(err => console.warn('[VitaNova] SW registration failed:', err));
+            .then(reg => console.log('[KIECare] SW registered:', reg.scope))
+            .catch(err => console.warn('[KIECare] SW registration failed:', err));
         });
       }
     </script>

@@ -82,13 +82,13 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     whatsapp: '+256 772 888 888',
     email: 'israelerzrakisakye@gmail.com',
     inAppCallRoom: 'vitanova-doc-israel-kisakye',
-    bio: 'Chief Medical Officer at VitaNova Clinic. Over 12 years directing clinical telemedicine, chronic disease reversal, and family healthcare programs.',
+    bio: 'Chief Medical Officer at KIECare. Over 12 years directing clinical telemedicine, chronic disease reversal, and family healthcare programs.',
     languages: ['English', 'Luganda'],
     rating: 5.0,
     reviewCount: 164,
     registrationNumber: 'UMDPC-MED-2010-3104',
     education: 'MBChB (Makerere University), MSc Telemedicine (Edinburgh)',
-    hospitalAffiliation: 'VitaNova Central Nakawa Clinic & Mulago Referral',
+    hospitalAffiliation: 'KIECare Central Nakawa Clinic & Mulago Referral',
     conditionsTreated: [
       'Hypertension & Cardiovascular Health',
       'Diabetes Mellitus & Metabolic Therapy',
@@ -112,13 +112,13 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     whatsapp: '+256 702 110 334',
     email: 'mukasa.ronald@vitanova.ug',
     inAppCallRoom: 'vitanova-doc-mukasa',
-    bio: 'Senior Consultant Physician at VitaNova Nakawa. Over 14 years managing complex adult illnesses with a dedicated focus on hypertension control, heart failure prevention, and personalized lifestyle medicine.',
+    bio: 'Senior Consultant Physician at KIECare Nakawa. Over 14 years managing complex adult illnesses with a dedicated focus on hypertension control, heart failure prevention, and personalized lifestyle medicine.',
     languages: ['English', 'Luganda'],
     rating: 4.9,
     reviewCount: 128,
     registrationNumber: 'UMDPC-MED-2012-4821',
     education: 'MBChB (Makerere University), MMed Internal Medicine (Mulago)',
-    hospitalAffiliation: 'Mulago National Referral Hospital & VitaNova Nakawa Branch',
+    hospitalAffiliation: 'Mulago National Referral Hospital & KIECare Nakawa Branch',
     conditionsTreated: [
       'High Blood Pressure & Hypertension',
       'Heart Palpitations & Arrhythmia',
@@ -149,7 +149,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     reviewCount: 94,
     registrationNumber: 'UNMC-RN-2015-9943',
     education: 'BSc Nursing Science (Aga Khan University, Kampala)',
-    hospitalAffiliation: 'VitaNova Community Outreach & Kawempe General Hospital',
+    hospitalAffiliation: 'KIECare Community Outreach & Kawempe General Hospital',
     conditionsTreated: [
       'Chronic Diabetic Wound Dressing & Care',
       'Post-Surgical Suture Care & Inspection',
@@ -180,7 +180,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     reviewCount: 76,
     registrationNumber: 'UNMC-RM-2017-3310',
     education: 'Diploma in Midwifery (Nsambya School of Nursing & Midwifery)',
-    hospitalAffiliation: 'St. Francis Hospital Nsambya & VitaNova Maternal Center',
+    hospitalAffiliation: 'St. Francis Hospital Nsambya & KIECare Maternal Center',
     conditionsTreated: [
       'Antenatal Health Assessment & Guidance',
       'Postpartum Recovery & Bleeding Checks',
@@ -211,7 +211,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     reviewCount: 62,
     registrationNumber: 'UPTA-PT-2018-0419',
     education: 'BSc Physiotherapy (Makerere University College of Health Sciences)',
-    hospitalAffiliation: 'CoRSU Rehabilitation Hospital & VitaNova Physio Clinic',
+    hospitalAffiliation: 'CoRSU Rehabilitation Hospital & KIECare Physio Clinic',
     conditionsTreated: [
       'Post-Stroke Movement Re-education',
       'Chronic Lower Back Pain & Sciatica',
@@ -531,7 +531,7 @@ export const App: React.FC = () => {
           } as MedicalRecordEntry);
         }
       } catch (err) {
-        console.warn('[VitaNova] Could not load saved data', err);
+        console.warn('[KIECare] Could not load saved data', err);
       }
     })();
   }, [isPatientLoggedIn, currentPatientId]);
@@ -651,7 +651,7 @@ export const App: React.FC = () => {
         timestamp: new Date().toISOString(),
         heartRate: simulatedNewTelemetry.heartRateCurrent,
         spO2: simulatedNewTelemetry.spO2Current,
-        notes: 'Automated BLE sync from VitaNova CareWatch Pro',
+        notes: 'Automated BLE sync from KIECare CareWatch Pro',
         recordedBy: 'CareWatch Pro',
         recordedByRole: 'patient',
         deviceId: simulatedNewTelemetry.deviceId
@@ -769,7 +769,7 @@ export const App: React.FC = () => {
       if (isForMe) {
         ringingSessionRef.current = callSessionId || null;
         setIncomingCall({
-          callerName: callerName || 'VitaNova Patient',
+          callerName: callerName || 'KIECare Patient',
           clinician: targetDoc,
           callType: type,
           sessionId: callSessionId,
@@ -904,7 +904,7 @@ export const App: React.FC = () => {
         });
       }
     } catch (err) {
-      console.warn('[VitaNova] Could not sync clinicians to Supabase:', err);
+      console.warn('[KIECare] Could not sync clinicians to Supabase:', err);
     }
   };
 
@@ -959,7 +959,7 @@ export const App: React.FC = () => {
     }
 
     await signOutDoctor();
-    return 'Your account is not yet authorized by the admin. Please contact VitaNova admin.';
+    return 'Your account is not yet authorized by the admin. Please contact KIECare admin.';
   };
 
   const handleDoctorLoginFromModal = (doctor: HealthcareWorker, adminFlag: boolean) => {
@@ -1055,7 +1055,7 @@ export const App: React.FC = () => {
       );
       await deletePatientAccount(id);
     } catch (err) {
-      console.error('[VitaNova] Account deletion failed', err);
+      console.error('[KIECare] Account deletion failed', err);
       alert(t('acc.deleteFailed'));
       return;
     }
@@ -1141,7 +1141,7 @@ export const App: React.FC = () => {
         patientDetails: details
       }
     }).catch(() => {
-      console.warn('[VitaNova] Could not reach Supabase to signal call.');
+      console.warn('[KIECare] Could not reach Supabase to signal call.');
     });
 
     // Record Call in Local History, Supabase call_logs, & Doctor Customers
@@ -1589,7 +1589,7 @@ export const App: React.FC = () => {
         amountUGX={paymentDetails.amountUGX}
         purpose={paymentDetails.purpose}
         onPaymentSuccess={(txId) => {
-          console.log('[VitaNova Payment] Successful transaction:', txId);
+          console.log('[KIECare Payment] Successful transaction:', txId);
         }}
       />
       </Suspense>
