@@ -437,6 +437,12 @@ const en = {
   'ap.acceptTime': "Accept this time",
   'cd.noContacts': "For your safety, phone numbers, emails and WhatsApp links can't be shared. Please keep talking here in the app.",
   'auth.needAccount': "Sign in or create a free account to use WonaHealth.",
+  'auth.forgot': "Forgot password?",
+  'auth.enterEmailFirst': "Type your email above first.",
+  'auth.resetSent': "If an account exists for this email, we've sent a link to reset your password.",
+  'auth.newPassword': "Choose a new password (at least 6 characters):",
+  'auth.pwUpdated': "Your password has been changed.",
+  'auth.pwFailed': "Could not save the new password. Please try the link again.",
   'auth.signInToContact': "Please sign in or create a free account to call or message staff."
 };
 
@@ -840,6 +846,12 @@ const lg: Dict = {
   'ap.acceptTime': "Kkiriza essaawa eno",
   'cd.noContacts': "Olw'obukuumi bwo, ennamba z'essimu, email ne WhatsApp tebiweerezebwa. Mweyogerere wano mu app.",
   'auth.needAccount': "Yingira oba ggulawo akawunti ey'obwereere okukozesa WonaHealth.",
+  'auth.forgot': "Weerabidde ekigambo ky'okuyingira?",
+  'auth.enterEmailFirst': "Sooka owandiike email yo waggulu.",
+  'auth.resetSent': "Bw'oba olina akawunti ku email eno, tukusindikidde link okukyusa ekigambo ky'okuyingira.",
+  'auth.newPassword': "Londa ekigambo ky'okuyingira ekipya (ennukuta 6 oba okusingawo):",
+  'auth.pwUpdated': "Ekigambo kyo eky'okuyingira kikyusiddwa.",
+  'auth.pwFailed': "Tetusobodde kutereka kigambo kipya. Gezaako link nate.",
   'auth.signInToContact': "Sooka oyingire oba ggulawo akawunti ey'obwereere okukuba essimu oba okuweereza obubaka eri abasawo."
 };
 
@@ -1241,6 +1253,12 @@ const sw: Dict = {
   'ap.acceptTime': "Kubali wakati huu",
   'cd.noContacts': "Kwa usalama wako, namba za simu, barua pepe na viungo vya WhatsApp haviwezi kutumwa. Tafadhali endeleeni kuzungumza hapa kwenye programu.",
   'auth.needAccount': "Ingia au fungua akaunti ya bure kutumia WonaHealth.",
+  'auth.forgot': "Umesahau nenosiri?",
+  'auth.enterEmailFirst': "Andika barua pepe yako hapo juu kwanza.",
+  'auth.resetSent': "Ikiwa akaunti ipo kwa barua pepe hii, tumekutumia kiungo cha kubadilisha nenosiri.",
+  'auth.newPassword': "Chagua nenosiri jipya (angalau herufi 6):",
+  'auth.pwUpdated': "Nenosiri lako limebadilishwa.",
+  'auth.pwFailed': "Imeshindikana kuhifadhi nenosiri jipya. Jaribu kiungo tena.",
   'auth.signInToContact': "Tafadhali ingia au fungua akaunti ya bure ili kupiga simu au kutuma ujumbe kwa wahudumu."
 };
 
@@ -1641,6 +1659,12 @@ const nyn: Dict = {
   'ap.acceptTime': "Ikiriza eshaaha egi",
   'cd.noContacts': "Ahabw'oburinzi bwawe, enamba z'esimu, email na WhatsApp tibirikwoherezibwa. Mugumizemu kugamba hanu omu app.",
   'auth.needAccount': "Taahamu nari kora akaunti y'obusha kukozesa WonaHealth.",
+  'auth.forgot': "Wayebwa ekigambo ky'okutaaha?",
+  'auth.enterEmailFirst': "Banza ohandiike email yaawe ahaiguru.",
+  'auth.resetSent': "Ku oraabe oine akawunti aha email egi, twakutumira link y'okuhindura ekigambo ky'okutaaha.",
+  'auth.newPassword': "Torana ekigambo ky'okutaaha ekisya (enyuguta 6 nari kurenga):",
+  'auth.pwUpdated': "Ekigambo kyawe ky'okutaaha kyahindurwa.",
+  'auth.pwFailed': "Titubaasize kubiika ekigambo ekisya. Ongera ogyezeho link.",
   'auth.signInToContact': "Banza otaahemu nari kora akaunti y'obusha kuteera esimu nari kuhereza obutumwa aha bashaho."
 };
 
@@ -2041,6 +2065,12 @@ const xog: Dict = {
   'ap.acceptTime': "Ikiriza esaawa eno",
   'cd.noContacts': "Olw'obukuumi bwo, ennamba z'esimu, email ne WhatsApp tebiweerezebwa. Mwebaze wano mu app.",
   'auth.needAccount': "Yingira oba ggulawo akaunti ey'obwereere okukozesa WonaHealth.",
+  'auth.forgot': "Weerabidde ekigambo ky'okuyingira?",
+  'auth.enterEmailFirst': "Sooka owandiike email yo waggulu.",
+  'auth.resetSent': "Bw'oba olina akaunti ku email eno, tukuweerezza link okukyusa ekigambo ky'okuyingira.",
+  'auth.newPassword': "Londa ekigambo ky'okuyingira ekiggya (ennukuta 6 oba okusingawo):",
+  'auth.pwUpdated': "Ekigambo kyo eky'okuyingira kikyusiddwa.",
+  'auth.pwFailed': "Tetusobodde kutereka kigambo kiggya. Gezaako link nate.",
   'auth.signInToContact': "Sooka oyingire oba ggulawo akaunti ey'obwereere okukuba essimu oba okutuma obubaka eri abasawo."
 };
 
@@ -2441,6 +2471,12 @@ const ach: Dict = {
   'ap.acceptTime': "Ye cawa man",
   'cd.noContacts': "Pi gwoko kwori, namba me cim, email ki WhatsApp pe ki cwalo. Wumede lok kany i app.",
   'auth.needAccount': "Donyo nyo yub akaunt me nono me tic ki WonaHealth.",
+  'auth.forgot': "Wiyi owil ki mung me donyo?",
+  'auth.enterEmailFirst': "Coo email ni malo mukwongo.",
+  'auth.resetSent': "Ka itye ki akaunt i email man, wacwalo link me loko mung me donyo.",
+  'auth.newPassword': "Yer mung me donyo manyen (nyuguta 6 onyo makato):",
+  'auth.pwUpdated': "Mung ni me donyo kiloko.",
+  'auth.pwFailed': "Pe wanongo yo me gwoko mung manyen. Tem link doki.",
   'auth.signInToContact': "Tim ber i dony onyo i yub akaunt me nono me goyo cim onyo cwalo kwena bot lutic."
 };
 

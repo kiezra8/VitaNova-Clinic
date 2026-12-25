@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { db } from '../../lib/db';
 import { useLang } from '../../lib/i18n';
-import { signInDoctor, signOutDoctor, fetchClinicianByEmail, signInPatient, signUpPatient, savePatientProfile } from '../../lib/supabase';
+import { signInDoctor, signOutDoctor, fetchClinicianByEmail, signInPatient, signUpPatient, savePatientProfile, sendPasswordReset } from '../../lib/supabase';
 import { PatientProfile, HealthcareWorker } from '../../types';
 
 interface AuthModalProps {
@@ -104,14 +104,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const cleanEmail = email.trim().toLowerCase();
       const cleanPass = password.trim();
 
-      // Secret Admin / Dr. Israel Kisakye Check
+      // Admin (Dr. Israel Kisakye)
       const isAdminEmail =
         cleanEmail === 'israelezrakisakye@gmail.com' ||
         cleanEmail === 'israelerzrakisakye@gmail.com';
-      const isAdminPass = cleanPass === '88888888';
-
-      if (isAdminEmail && isAdminPass) {
-        // Authenticate directly as Dr. Israel Kisakye (Doctor + Admin)
+      // The admin signs in with their real login (set in Supabase → Authentication).
+      // Admin rights are checked by the database (app_admins), not by this screen.
+      if (isAdminEmail && action === 'signin') {
+        const { user, error } = await signInDoctor(cleanEmail, cleanPass);
+        if (error || !user) {
+          setErrorMessage(t('auth.wrong'));
+          return;
+        }
         const drIsrael: HealthcareWorker = {
           id: 'doc_israel',
           name: 'Dr. Israel Kisakye',
@@ -520,6 +524,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
             </div>
+            {action === 'signin' && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setErrorMessage(null);
+                  setSuccessMessage(null);
+                  const e = email.trim().toLowerCase();
+                  if (!e) {
+                    setErrorMessage(t('auth.enterEmailFirst'));
+                    return;
+                  }
+                  await sendPasswordReset(e);
+                  // Same answer whether or not the email has an account
+                  setSuccessMessage(t('auth.resetSent'));
+                }}
+                className="mt-1.5 text-[11px] font-semibold text-teal-700 hover:underline"
+              >
+                {t('auth.forgot')}
+              </button>
+            )}
           </div>
 
           {/* Messages */}

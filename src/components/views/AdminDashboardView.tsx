@@ -197,10 +197,11 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     }
 
     setSaving(true);
+    const newId = `doc_${Date.now()}`;
     try {
       // 1. Login (new doctor, or an existing doctor who has no login yet)
       if (password) {
-        const { error } = await createDoctorLogin(email, password);
+        const { error } = await createDoctorLogin(email, password, editing?.id || newId);
         if (error) {
           showToast('error', error);
           return;
@@ -208,7 +209,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       }
 
       // 2. Profile
-      const id = editing?.id || `doc_${Date.now()}`;
+      const id = editing?.id || newId;
       const active = editing ? editing.verified !== false : true;
       const photo = fPhotoFile ? '' : fPhoto.trim() || editing?.avatar || DEFAULT_PHOTO;
       const record: HealthcareWorker = {

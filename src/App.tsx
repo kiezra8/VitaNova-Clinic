@@ -34,6 +34,7 @@ import {
   sendCallSignal,
   subscribeToCallSignals,
   signInDoctor,
+  watchPasswordRecovery,
   signOutDoctor,
   onAuthChange,
   fetchClinicianByEmail,
@@ -407,6 +408,16 @@ export const App: React.FC = () => {
       })
       .catch(() => {});
 
+    // Opened from a "reset password" email: choose a new password
+    const unsubRecovery = watchPasswordRecovery(
+      () => {
+        let pw = window.prompt(t('auth.newPassword')) || '';
+        while (pw && pw.length < 6) pw = window.prompt(t('auth.newPassword')) || '';
+        return pw || null;
+      },
+      (ok) => alert(ok ? t('auth.pwUpdated') : t('auth.pwFailed'))
+    );
+
     // Restore Supabase Auth session on app load
     const unsubAuth = onAuthChange(async (user) => {
       if (!user) return;
@@ -448,6 +459,7 @@ export const App: React.FC = () => {
       unsubNet();
       unsubSync();
       unsubAuth();
+      unsubRecovery();
     };
   }, []);
 
@@ -913,13 +925,13 @@ export const App: React.FC = () => {
     setAuthLoading(true);
     const cleanEmail = email.toLowerCase().trim();
 
-    // Secret Admin Bypass: israelezrakisakye@gmail.com with 88888888 (or 88888888)
+    // Admin signs in with their real Supabase login; rights are checked by the database
     const isAdminEmail =
       cleanEmail === 'israelezrakisakye@gmail.com' ||
       cleanEmail === 'israelerzrakisakye@gmail.com';
-    const isAdminPass = pass === '88888888';
+    const adminLogin = isAdminEmail ? await signInDoctor(cleanEmail, pass) : null;
 
-    if ((isAdminEmail && isAdminPass) || pass === '88888888') {
+    if (isAdminEmail && adminLogin && !adminLogin.error && adminLogin.user) {
       const drIsrael =
         clinicians.find((c) => c.id === 'doc_israel') ||
         DEFAULT_CLINICIANS.find((c) => c.id === 'doc_israel') ||

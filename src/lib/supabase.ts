@@ -49,7 +49,11 @@ export const signUpDoctor = async (email: string, password: string) => {
  * Admin creates a login (email + password) for a doctor.
  * Uses a separate, non-persisting client so the admin's own session is never replaced.
  */
-export const createDoctorLogin = async (email: string, password: string): Promise<{ error: string | null }> => {
+export const createDoctorLogin = async (
+  email: string,
+  password: string,
+  clinicianId?: string
+): Promise<{ error: string | null }> => {
   const cleanEmail = email.toLowerCase().trim();
   if (!cleanEmail || !password) return { error: 'Email and password are required.' };
   if (password.length < 6) return { error: 'The password must be at least 6 characters.' };
@@ -63,16 +67,20 @@ export const createDoctorLogin = async (email: string, password: string): Promis
   });
   try {
     const { data, error } = await isolated.auth.signUp({ email: cleanEmail, password });
-    if (error) {
-      if (/already/i.test(error.message)) {
-        return { error: 'This email already has a login. Use a different email, or keep the existing password.' };
+    const already =
+      (error && /already/i.test(error.message)) ||
+      (!!data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
+    // Give the login staff access (only the admin can do this; see wh_link_staff)
+    if (clinicianId && (!error || already)) {
+      const link = await supabase.rpc('wh_link_staff', { p_email: cleanEmail, p_clinician_id: clinicianId });
+      if (link.error && !/function|schema cache/i.test(link.error.message)) {
+        console.warn('[WonaHealth] Could not link staff login:', link.error.message);
       }
-      return { error: error.message };
     }
-    // Supabase hides "already registered" behind an empty identities list
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    if (already) {
       return { error: 'This email already has a login. Use a different email, or keep the existing password.' };
     }
+    if (error) return { error: error.message };
     return { error: null };
   } catch (err: any) {
     return { error: err?.message || 'Could not reach the login server.' };
@@ -203,6 +211,25 @@ export const deletePatientAccount = async (patientId: string): Promise<boolean> 
   return deleted;
 };
 
+/** Email a password-reset link (the link opens the app, which then asks for a new password) */
+export const sendPasswordReset = async (email: string) => {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/' });
+  if (error) console.warn('[WonaHealth] password reset:', error.message);
+  return !error;
+};
+
+/** After opening a reset link: ask for the new password and save it */
+export const watchPasswordRecovery = (ask: () => string | null, done: (ok: boolean) => void) => {
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
+    if (event !== 'PASSWORD_RECOVERY') return;
+    const pw = ask();
+    if (!pw) return;
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    done(!error);
+  });
+  return () => subscription.unsubscribe();
+};
+
 /** Sign out current doctor session */
 export const signOutDoctor = async () => {
   await supabase.auth.signOut();
@@ -231,16 +258,26 @@ export const onAuthChange = (callback: (user: any) => void) => {
  * pass includeInactive for the admin console. "verified = false" means deactivated.
  */
 export const fetchClinicians = async (includeInactive = false) => {
-  let query = supabase.from('clinicians').select('*');
-  if (!includeInactive) query = query.eq('verified', true);
-  const { data, error } = await query.order('rating', { ascending: false });
+  // wh_clinicians_full: contact details only for the admin (see supabase/migrations/20261225_security_lockdown.sql)
+  let { data, error } = await supabase.rpc('wh_clinicians_full');
+  if (error) {
+    // Database not updated yet: old direct read
+    const res = await supabase.from('clinicians').select('*');
+    data = res.data;
+    error = res.error;
+  }
+  if (!error && data) {
+    data = (data as any[])
+      .filter((c) => includeInactive || c.verified === true)
+      .sort((a, b) => parseFloat(b.rating || '0') - parseFloat(a.rating || '0'));
+  }
 
   if (error) {
     console.error('[WonaHealth] fetchClinicians error:', error.message);
     return null;
   }
 
-  return data.map((c) => ({
+  return (data as any[]).map((c: any) => ({
     id: c.id,
     name: c.name,
     profession: c.profession,
@@ -269,12 +306,17 @@ export const fetchClinicians = async (includeInactive = false) => {
 
 /** Fetch a single clinician by their registered email (used after auth login) */
 export const fetchClinicianByEmail = async (email: string) => {
-  const { data, error } = await supabase
-    .from('clinicians')
-    .select('*')
-    .eq('email', email.toLowerCase().trim())
-    .eq('verified', true)
-    .single();
+  const clean = email.toLowerCase().trim();
+  let data: any = null;
+  let error: any = null;
+  const rpc = await supabase.rpc('wh_staff_by_email', { p_email: clean });
+  if (!rpc.error) {
+    data = Array.isArray(rpc.data) ? rpc.data[0] : rpc.data;
+  } else {
+    const res = await supabase.from('clinicians').select('*').eq('email', clean).eq('verified', true).single();
+    data = res.data;
+    error = res.error;
+  }
 
   if (error || !data) return null;
 
@@ -366,9 +408,6 @@ export const upsertClinician = async (
     name: clinicianData.name.trim(),
     profession: clinicianData.profession,
     specialty: clinicianData.specialty.trim(),
-    email: clinicianData.email.toLowerCase().trim(),
-    phone: clinicianData.phone || '',
-    whatsapp: clinicianData.whatsapp || clinicianData.phone || '',
     experience_years: clinicianData.experienceYears,
     fee_ugx: clinicianData.feeUGX,
     bio: clinicianData.bio.trim(),
@@ -380,10 +419,15 @@ export const upsertClinician = async (
     available: clinicianData.available !== false,
     rating: clinicianData.rating || 5.0,
     review_count: clinicianData.reviewCount || 1,
-    password: clinicianData.password || '88888888',
     in_app_call_room: clinicianData.inAppCallRoom || `vitanova-${(clinicianData.id || 'clinician').replace(/_/g, '-')}`,
     updated_at: new Date().toISOString()
   };
+
+  // Contact details are only written when known (other people's copies of the list don't have them)
+  const cleanEmail = (clinicianData.email || '').toLowerCase().trim();
+  if (cleanEmail) row.email = cleanEmail;
+  if (clinicianData.phone) row.phone = clinicianData.phone;
+  if (clinicianData.whatsapp || clinicianData.phone) row.whatsapp = clinicianData.whatsapp || clinicianData.phone;
 
   const finalAvatar = avatarUrl || clinicianData.avatarUrl || clinicianData.avatar;
   if (finalAvatar) {
@@ -397,7 +441,7 @@ export const upsertClinician = async (
   const { data, error } = await supabase
     .from('clinicians')
     .upsert(row, { onConflict: 'id' })
-    .select()
+    .select('id, avatar_url')
     .single();
 
   if (error) {
