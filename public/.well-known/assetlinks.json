@@ -5,6 +5,18 @@
     ],
     "target": {
       "namespace": "android_app",
+      "package_name": "com.kiecare",
+      "sha256_cert_fingerprints": [
+        "39:81:E3:F0:12:F6:E0:0A:B6:63:21:8A:4F:E2:13:16:A4:75:87:2B:FA:0D:57:9D:7D:30:47:9F:5D:D3:EC:E2"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
       "package_name": "com.kiecare.app",
       "sha256_cert_fingerprints": [
         "39:81:E3:F0:12:F6:E0:0A:B6:63:21:8A:4F:E2:13:16:A4:75:87:2B:FA:0D:57:9D:7D:30:47:9F:5D:D3:EC:E2"
