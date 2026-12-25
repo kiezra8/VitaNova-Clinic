@@ -1,5 +1,5 @@
 // WonaHealth Service Worker v2
-const CACHE_NAME = 'vitanova-app-shell-v3';
+const CACHE_NAME = 'vitanova-app-shell-v4';
 const IMAGE_CACHE = 'vitanova-images-v1';
 const IMAGE_HOSTS = ['images.unsplash.com', 'skthogttabcvfvhqujra.supabase.co', 'i.pinimg.com'];
 const STATIC_ASSETS = [
