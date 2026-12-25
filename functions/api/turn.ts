@@ -4,29 +4,43 @@
  * GET /api/turn → { iceServers: RTCIceServer[] }
  *
  * A TURN relay carries a call when a network (often mobile data) blocks a direct
- * phone-to-phone connection. This endpoint hands out short-lived relay passes.
+ * phone-to-phone connection. This endpoint hands out relay passes. Every provider
+ * that is configured below is included, so if one is full or down the call can
+ * still go through another.
  *
- * Option A — Cloudflare Realtime TURN (preferred: nothing to run or maintain, servers
- * close to Uganda, first 1,000 GB a month free). Settings:
- *   CLOUDFLARE_TURN_KEY_ID     — the TURN key's ID   (Cloudflare → Realtime → TURN Server)
- *   CLOUDFLARE_TURN_API_TOKEN  — the TURN key's API token (type: Secret)
+ * Free, no card needed:
+ *   Metered Open Relay (20 GB/month free) — https://www.metered.ca/tools/openrelay/
+ *     METERED_DOMAIN   — e.g. vitanova.metered.live
+ *     METERED_API_KEY  — the app's API key (type: Secret)
+ *   ExpressTURN (1 TB/month free) or any relay with a fixed login — https://expressturn.com/
+ *     TURN_URLS        — comma separated, e.g. turn:free.expressturn.com:3478,turn:free.expressturn.com:3478?transport=tcp
+ *     TURN_USERNAME    — (type: Secret)
+ *     TURN_CREDENTIAL  — (type: Secret)
  *
- * Option B — our own coturn relay (see turn-server/README.md), used only if A isn't set:
- *   TURN_HOST    — the relay server's public IP or domain
- *   TURN_SECRET  — the relay's shared secret (type: Secret)
+ * Optional:
+ *   Cloudflare Realtime TURN — CLOUDFLARE_TURN_KEY_ID, CLOUDFLARE_TURN_API_TOKEN
+ *   Our own coturn relay (turn-server/README.md) — TURN_HOST, TURN_SECRET
  *
  * Set these in Cloudflare → Workers & Pages → vitanova-clinic → Settings → Variables and Secrets.
  * Twin of api/turn.ts (Vercel) and server/index.ts (local dev).
  */
 
 interface Env {
+  METERED_DOMAIN?: string;
+  METERED_API_KEY?: string;
+  TURN_URLS?: string;
+  TURN_USERNAME?: string;
+  TURN_CREDENTIAL?: string;
   CLOUDFLARE_TURN_KEY_ID?: string;
   CLOUDFLARE_TURN_API_TOKEN?: string;
   TURN_HOST?: string;
   TURN_SECRET?: string;
 }
 
+type Ice = { urls: string | string[]; username?: string; credential?: string };
+
 const CREDENTIAL_TTL_SEC = 12 * 60 * 60; // 12 hours — longer than any consultation
+const PROVIDER_TIMEOUT_MS = 3000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -40,43 +54,61 @@ function toBase64(buf: ArrayBuffer): string {
   return btoa(bin);
 }
 
-/** Option A: ask Cloudflare for a short-lived set of relay servers */
-async function cloudflareIceServers(keyId: string, apiToken: string): Promise<Response> {
-  try {
-    const res = await fetch(
-      `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ttl: CREDENTIAL_TTL_SEC })
-      }
+/** Keep only usable entries; browsers block port 53, so drop those addresses */
+function clean(list: unknown): Ice[] {
+  const arr = Array.isArray(list) ? list : list ? [list] : [];
+  const out: Ice[] = [];
+  for (const s of arr as any[]) {
+    if (!s) continue;
+    const urls = (Array.isArray(s.urls) ? s.urls : [s.urls ?? s.url]).filter(
+      (u: unknown) => typeof u === 'string' && !/:53(\?|$)/.test(u)
     );
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      console.error('[VitaNova TURN] Cloudflare error', res.status, text.slice(0, 200));
-      return json({ error: `Cloudflare TURN error (${res.status})` }, 502);
-    }
-    const data: any = await res.json();
-    const raw = data?.iceServers;
-    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
-    // Browsers block port 53; drop those addresses so calls don't waste time on them
-    const iceServers = list
-      .map((s: any) => {
-        const urls = (Array.isArray(s.urls) ? s.urls : [s.urls]).filter(
-          (u: unknown) => typeof u === 'string' && !/:53(\?|$)/.test(u)
-        );
-        return urls.length ? { ...s, urls } : null;
-      })
-      .filter(Boolean);
-    return json({ iceServers });
-  } catch (err) {
-    console.error('[VitaNova TURN] request failed', err);
-    return json({ error: 'Could not reach Cloudflare TURN.' }, 502);
+    if (urls.length) out.push({ ...s, urls });
+  }
+  return out;
+}
+
+async function fetchJson(url: string, init?: RequestInit): Promise<any> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PROVIDER_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-/** Option B: sign a pass for our own coturn relay (TURN REST API scheme, "use-auth-secret") */
-async function ownRelayIceServers(host: string, secret: string): Promise<Response> {
+/** Metered: the API key stays here on the server; the app only sees short-lived logins */
+async function meteredIceServers(domain: string, apiKey: string): Promise<Ice[]> {
+  const host = domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const data = await fetchJson(
+    `https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey)}`
+  );
+  return clean(data?.iceServers ?? data);
+}
+
+/** ExpressTURN or any relay with a fixed username/password */
+function staticIceServers(urls: string, username: string, credential: string): Ice[] {
+  const list = urls.split(',').map((u) => u.trim()).filter(Boolean);
+  return list.length ? clean([{ urls: list, username, credential }]) : [];
+}
+
+async function cloudflareIceServers(keyId: string, apiToken: string): Promise<Ice[]> {
+  const data = await fetchJson(
+    `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ttl: CREDENTIAL_TTL_SEC })
+    }
+  );
+  return clean(data?.iceServers);
+}
+
+/** Own coturn relay (TURN REST API scheme, "use-auth-secret") */
+async function ownRelayIceServers(host: string, secret: string): Promise<Ice[]> {
   const expiry = Math.floor(Date.now() / 1000) + CREDENTIAL_TTL_SEC;
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
   const username = `${expiry}:vitanova-${rand}`;
@@ -88,26 +120,38 @@ async function ownRelayIceServers(host: string, secret: string): Promise<Respons
     ['sign']
   );
   const credential = toBase64(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(username)));
-  return json({
-    iceServers: [
-      { urls: [`stun:${host}:3478`] },
-      {
-        urls: [`turn:${host}:3478?transport=udp`, `turn:${host}:3478?transport=tcp`],
-        username,
-        credential
-      }
-    ]
-  });
+  return [
+    {
+      urls: [`turn:${host}:3478?transport=udp`, `turn:${host}:3478?transport=tcp`],
+      username,
+      credential
+    }
+  ];
 }
 
 export async function onRequestGet(context: { env: Env }): Promise<Response> {
-  const keyId = context.env.CLOUDFLARE_TURN_KEY_ID?.trim();
-  const apiToken = context.env.CLOUDFLARE_TURN_API_TOKEN?.trim();
-  if (keyId && apiToken) return cloudflareIceServers(keyId, apiToken);
+  const e = context.env;
+  const v = (s?: string) => s?.trim() || '';
+  const jobs: { name: string; run: () => Promise<Ice[]> | Ice[] }[] = [];
 
-  const host = context.env.TURN_HOST?.trim();
-  const secret = context.env.TURN_SECRET?.trim();
-  if (host && secret) return ownRelayIceServers(host, secret);
+  if (v(e.CLOUDFLARE_TURN_KEY_ID) && v(e.CLOUDFLARE_TURN_API_TOKEN))
+    jobs.push({ name: 'cloudflare', run: () => cloudflareIceServers(v(e.CLOUDFLARE_TURN_KEY_ID), v(e.CLOUDFLARE_TURN_API_TOKEN)) });
+  if (v(e.METERED_DOMAIN) && v(e.METERED_API_KEY))
+    jobs.push({ name: 'metered', run: () => meteredIceServers(v(e.METERED_DOMAIN), v(e.METERED_API_KEY)) });
+  if (v(e.TURN_URLS) && v(e.TURN_USERNAME) && v(e.TURN_CREDENTIAL))
+    jobs.push({ name: 'static', run: () => staticIceServers(v(e.TURN_URLS), v(e.TURN_USERNAME), v(e.TURN_CREDENTIAL)) });
+  if (v(e.TURN_HOST) && v(e.TURN_SECRET))
+    jobs.push({ name: 'own', run: () => ownRelayIceServers(v(e.TURN_HOST), v(e.TURN_SECRET)) });
 
-  return json({ error: 'TURN relay is not configured.' }, 503);
+  if (!jobs.length) return json({ error: 'TURN relay is not configured.' }, 503);
+
+  const results = await Promise.allSettled(jobs.map((j) => Promise.resolve().then(j.run)));
+  const iceServers: Ice[] = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') iceServers.push(...r.value);
+    else console.error(`[VitaNova TURN] ${jobs[i].name} failed`, String(r.reason).slice(0, 200));
+  });
+
+  if (!iceServers.length) return json({ error: 'No TURN relay is reachable right now.' }, 502);
+  return json({ iceServers });
 }
