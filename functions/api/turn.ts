@@ -45,7 +45,7 @@ interface Env {
 type Ice = { urls: string | string[]; username?: string; credential?: string };
 
 const CREDENTIAL_TTL_SEC = 12 * 60 * 60; // 12 hours — longer than any consultation
-const PROVIDER_TIMEOUT_MS = 3000;
+const PROVIDER_TIMEOUT_MS = 6000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -97,9 +97,9 @@ async function meteredIceServers(domain: string, apiKey: string): Promise<Ice[]>
 /** Metered Realtime: mint a short token, connect once, read the relay logins from "welcome" */
 let rmsCache: { at: number; ice: Ice[] } | null = null;
 const RMS_CACHE_MS = 60 * 60 * 1000; // logins last ~24h; refresh hourly
+const RMS_CACHE_URL = 'https://vitanova-turn-cache.internal/metered-realtime';
 
-async function meteredRealtimeIceServers(skId: string, skSecret: string): Promise<Ice[]> {
-  if (rmsCache && Date.now() - rmsCache.at < RMS_CACHE_MS) return rmsCache.ice;
+async function rmsFetchOnce(skId: string, skSecret: string): Promise<Ice[]> {
   const peer = 'turn-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
   const { token } = await fetchJson('https://rms.metered.ca/v1/tokens', {
     method: 'POST',
@@ -112,12 +112,13 @@ async function meteredRealtimeIceServers(skId: string, skSecret: string): Promis
   });
   const ws: any = res.webSocket;
   if (!ws) throw new Error(`no websocket (HTTP ${res.status})`);
-  ws.accept();
-  const ice = await new Promise<Ice[]>((resolve, reject) => {
+  // Listen first, then accept — otherwise the welcome message can arrive with nobody listening
+  const ice = new Promise<Ice[]>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('welcome timeout')), PROVIDER_TIMEOUT_MS);
     ws.addEventListener('message', (ev: any) => {
       try {
-        const msg = JSON.parse(String(ev.data));
+        const raw = typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data);
+        const msg = JSON.parse(raw);
         if (msg?.type !== 'welcome') return;
         clearTimeout(timer);
         resolve(clean(msg.metadata?.iceServers));
@@ -126,11 +127,59 @@ async function meteredRealtimeIceServers(skId: string, skSecret: string): Promis
         reject(err);
       }
     });
-    ws.addEventListener('close', () => { clearTimeout(timer); reject(new Error('closed before welcome')); });
+    ws.addEventListener('close', (ev: any) => {
+      clearTimeout(timer);
+      reject(new Error(`closed before welcome (${ev?.code ?? '?'})`));
+    });
+    ws.addEventListener('error', () => {
+      clearTimeout(timer);
+      reject(new Error('websocket error'));
+    });
   });
-  try { ws.close(1000, 'done'); } catch { /* already closed */ }
-  if (ice.length) rmsCache = { at: Date.now(), ice };
-  return ice;
+  ws.accept();
+  try {
+    const list = await ice;
+    if (!list.length) throw new Error('welcome had no relay servers');
+    return list;
+  } finally {
+    try { ws.close(1000, 'done'); } catch { /* already closed */ }
+  }
+}
+
+async function meteredRealtimeIceServers(skId: string, skSecret: string): Promise<Ice[]> {
+  if (rmsCache && Date.now() - rmsCache.at < RMS_CACHE_MS) return rmsCache.ice;
+  // Shared cache, so every server location reuses the same logins for an hour
+  const cache: Cache | undefined = (globalThis as any).caches?.default;
+  try {
+    const hit = await cache?.match(RMS_CACHE_URL);
+    if (hit) {
+      const ice = clean(await hit.json());
+      if (ice.length) {
+        rmsCache = { at: Date.now(), ice };
+        return ice;
+      }
+    }
+  } catch { /* cache unavailable */ }
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const ice = await rmsFetchOnce(skId, skSecret);
+      rmsCache = { at: Date.now(), ice };
+      try {
+        await cache?.put(
+          RMS_CACHE_URL,
+          new Response(JSON.stringify(ice), { headers: { 'Cache-Control': `max-age=${RMS_CACHE_MS / 1000}` } })
+        );
+      } catch { /* cache unavailable */ }
+      return ice;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  // A recent copy is still better than nothing (logins last ~24h)
+  if (rmsCache && Date.now() - rmsCache.at < 20 * 60 * 60 * 1000) return rmsCache.ice;
+  throw lastErr;
 }
 
 /** ExpressTURN or any relay with a fixed username/password */
@@ -194,11 +243,16 @@ export async function onRequestGet(context: { env: Env }): Promise<Response> {
 
   const results = await Promise.allSettled(jobs.map((j) => Promise.resolve().then(j.run)));
   const iceServers: Ice[] = [];
+  const failed: { provider: string; reason: string }[] = [];
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') iceServers.push(...r.value);
-    else console.error(`[VitaNova TURN] ${jobs[i].name} failed`, String(r.reason).slice(0, 200));
+    else {
+      const reason = String((r.reason as any)?.message ?? r.reason).slice(0, 160);
+      failed.push({ provider: jobs[i].name, reason });
+      console.error(`[VitaNova TURN] ${jobs[i].name} failed`, reason);
+    }
   });
 
-  if (!iceServers.length) return json({ error: 'No TURN relay is reachable right now.' }, 502);
+  if (!iceServers.length) return json({ error: 'No TURN relay is reachable right now.', failed }, 502);
   return json({ iceServers });
 }
