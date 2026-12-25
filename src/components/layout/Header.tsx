@@ -53,11 +53,11 @@ const LanguagePicker: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="h-10 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-1 text-xs font-bold text-slate-800"
+        className="h-10 px-2 min-[400px]:px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-1 text-xs font-bold text-slate-800"
         aria-label={t('nav.language')}
         aria-expanded={open}
       >
-        <Globe className="w-4 h-4 text-teal-600" />
+        <Globe className="hidden min-[400px]:block w-4 h-4 text-teal-600" />
         {current.short}
         <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
       </button>
@@ -96,19 +96,19 @@ export const Header: React.FC<HeaderProps> = ({ onEmergencyClick, onNavigateHome
           {/* Brand Logo & Name */}
           <button
             type="button"
-            className="flex items-center gap-2.5 select-none"
+            className="flex items-center gap-1.5 min-[400px]:gap-2.5 select-none min-w-0"
             onClick={onNavigateHome}
             title="WonaHealth home"
           >
             <img
               src="/logo-emblem.png"
               alt="WonaHealth logo"
-              className="w-10 h-10 sm:w-11 sm:h-11 object-contain shrink-0"
+              className="w-8 h-8 min-[400px]:w-10 min-[400px]:h-10 sm:w-11 sm:h-11 object-contain shrink-0"
             />
-            <span className="font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">WonaHealth</span>
+            <span className="font-extrabold text-[15px] min-[400px]:text-lg sm:text-xl text-slate-900 tracking-tight truncate">WonaHealth</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 min-[400px]:gap-2 shrink-0">
           <LanguagePicker />
 
           {/* Emergency */}
@@ -116,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({ onEmergencyClick, onNavigateHome
             type="button"
             onClick={onEmergencyClick}
             title={t('nav.emergency')}
-            className={`relative flex items-center gap-1.5 px-3.5 sm:px-4 h-10 rounded-xl text-white text-xs sm:text-sm font-black uppercase tracking-wide shadow-md shadow-red-600/30 active:scale-95 transition-all ${
+            className={`relative flex items-center gap-1 min-[400px]:gap-1.5 px-2.5 min-[400px]:px-3.5 sm:px-4 h-10 rounded-xl text-white text-[11px] min-[400px]:text-xs sm:text-sm font-black uppercase min-[400px]:tracking-wide shadow-md shadow-red-600/30 active:scale-95 transition-all ${
               activeTab === 'emergency'
                 ? 'bg-red-700'
                 : 'bg-gradient-to-br from-rose-500 to-red-700 hover:from-rose-600 hover:to-red-800'
