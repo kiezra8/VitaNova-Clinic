@@ -3,10 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { LanguageProvider } from './lib/i18n';
 import './index.css';
-import { fetchHomeContent, getCachedHomeContent, HomeContent } from './lib/homeContent';
+import { getCachedHomeContent } from './lib/homeContent';
 
-// Download the pictures the home page shows first while the splash screen is up,
-// so the app opens with every picture already in place.
+// Open the app straight away. The home page refreshes its own content in the
+// background, so nothing here waits on the network.
 const preload = (url: string) =>
   new Promise<void>((resolve) => {
     const img = new Image();
@@ -14,37 +14,40 @@ const preload = (url: string) =>
     img.src = url;
   });
 
-const withTimeout = <T,>(p: Promise<T>, ms: number, fallback: T) =>
-  Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+  <React.StrictMode>
+    <LanguageProvider>
+      <App />
+    </LanguageProvider>
+  </React.StrictMode>
+);
 
-const firstImages = (c: HomeContent) => [c.slides[0]?.image, ...c.services.map((s) => s.image)].filter(Boolean) as string[];
-
-const start = async () => {
-  try {
-    const content = await withTimeout(fetchHomeContent(), 2500, getCachedHomeContent());
-    // Wait for the first carousel picture and the service cards (never longer than 6 s)
-    await withTimeout(Promise.all(firstImages(content).map(preload)), 6000, [] as void[]);
-    // The other carousel pictures load in the background
-    content.slides.slice(1).forEach((s) => preload(s.image));
-  } catch {
-    /* open the app anyway */
-  }
-
-  ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-    <React.StrictMode>
-      <LanguageProvider>
-        <App />
-      </LanguageProvider>
-    </React.StrictMode>
-  );
-
+const hideSplash = () => {
   const splash = document.getElementById('vn-splash');
-  if (splash) {
-    requestAnimationFrame(() => {
-      splash.style.opacity = '0';
-      setTimeout(() => splash.remove(), 350);
-    });
-  }
+  if (!splash) return;
+  splash.style.opacity = '0';
+  setTimeout(() => splash.remove(), 300);
 };
 
-start();
+// Keep the splash up only briefly, so the first carousel picture can appear with the page
+// (it is usually already cached). Never longer than 1.2 s.
+const first = (() => {
+  try {
+    return getCachedHomeContent().slides[0]?.image;
+  } catch {
+    return undefined;
+  }
+})();
+Promise.race([first ? preload(first) : Promise.resolve(), new Promise((r) => setTimeout(r, 1200))]).then(() =>
+  requestAnimationFrame(hideSplash)
+);
+
+// Warm up the other home pictures once the app is showing
+setTimeout(() => {
+  try {
+    const c = getCachedHomeContent();
+    [...c.slides.slice(1).map((s) => s.image), ...c.services.map((s) => s.image)].filter(Boolean).forEach((u) => preload(u as string));
+  } catch {
+    /* ignore */
+  }
+}, 1500);

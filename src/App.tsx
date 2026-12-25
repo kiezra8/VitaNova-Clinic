@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, seedInitialDataIfEmpty } from './lib/db';
 import { networkSentinel } from './lib/network';
@@ -23,26 +23,11 @@ import { Navigation, NavTab } from './components/layout/Navigation';
 // Views
 import { PublicLandingView } from './components/views/PublicLandingView';
 import { PatientDashboardView } from './components/views/PatientDashboardView';
-import { VitalsChartsView } from './components/views/VitalsChartsView';
-import { MedicalRecordsView } from './components/views/MedicalRecordsView';
 import { ConsultationView } from './components/views/ConsultationView';
-import { HomeCareView } from './components/views/HomeCareView';
-import { ChronicCareView } from './components/views/ChronicCareView';
-import { HealthWatchView } from './components/views/HealthWatchView';
-import { EducationView } from './components/views/EducationView';
-import { FamilyHealthView } from './components/views/FamilyHealthView';
-import { NearbyClinicsView } from './components/views/NearbyClinicsView';
-import { MembershipView } from './components/views/MembershipView';
-import { WhatsAppFollowUpView } from './components/views/WhatsAppFollowUpView';
 import { EmergencyView } from './components/views/EmergencyView';
-import { ClinicianPortalView } from './components/views/ClinicianPortalView';
-import { AdminDashboardView } from './components/views/AdminDashboardView';
-import { PaymentModal } from './components/views/PaymentModal';
-import { FitnessView } from './components/views/FitnessView';
 import { VideoCallModal } from './components/views/VideoCallModal';
 import { AuthModal } from './components/auth/AuthModal';
 import { BookingSheet } from './components/views/BookingSheet';
-import { AppointmentsView } from './components/views/AppointmentsView';
 import { useLang } from './lib/i18n';
 import {
   fetchClinicians,
@@ -64,6 +49,22 @@ import {
 import { canCall } from './lib/staff';
 import { Phone, PhoneOff, Video, X } from 'lucide-react';
 import { startIncomingCallTone, stopIncomingCallTone } from './lib/callSounds';
+
+// Screens that aren't on the first page load only when opened, so the app starts faster
+const VitalsChartsView = lazy(() => import('./components/views/VitalsChartsView').then((m) => ({ default: m.VitalsChartsView })));
+const MedicalRecordsView = lazy(() => import('./components/views/MedicalRecordsView').then((m) => ({ default: m.MedicalRecordsView })));
+const HomeCareView = lazy(() => import('./components/views/HomeCareView').then((m) => ({ default: m.HomeCareView })));
+const ChronicCareView = lazy(() => import('./components/views/ChronicCareView').then((m) => ({ default: m.ChronicCareView })));
+const HealthWatchView = lazy(() => import('./components/views/HealthWatchView').then((m) => ({ default: m.HealthWatchView })));
+const EducationView = lazy(() => import('./components/views/EducationView').then((m) => ({ default: m.EducationView })));
+const NearbyClinicsView = lazy(() => import('./components/views/NearbyClinicsView').then((m) => ({ default: m.NearbyClinicsView })));
+const MembershipView = lazy(() => import('./components/views/MembershipView').then((m) => ({ default: m.MembershipView })));
+const WhatsAppFollowUpView = lazy(() => import('./components/views/WhatsAppFollowUpView').then((m) => ({ default: m.WhatsAppFollowUpView })));
+const ClinicianPortalView = lazy(() => import('./components/views/ClinicianPortalView').then((m) => ({ default: m.ClinicianPortalView })));
+const AdminDashboardView = lazy(() => import('./components/views/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView })));
+const PaymentModal = lazy(() => import('./components/views/PaymentModal').then((m) => ({ default: m.PaymentModal })));
+const FitnessView = lazy(() => import('./components/views/FitnessView').then((m) => ({ default: m.FitnessView })));
+const AppointmentsView = lazy(() => import('./components/views/AppointmentsView').then((m) => ({ default: m.AppointmentsView })));
 
 // Default verified Ugandan clinicians registry — Dr. Israel Kisakye as Lead Director
 export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
@@ -1346,6 +1347,7 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <Suspense fallback={<div className="flex justify-center py-16"><div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin" /></div>}>
         {/* Public Website View */}
         {activeTab === 'landing' && (
           <PublicLandingView
@@ -1575,9 +1577,11 @@ export const App: React.FC = () => {
             }}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Uganda Mobile Money Payment Modal */}
+      <Suspense fallback={null}>
       <PaymentModal
         isOpen={paymentModalOpen}
         onClose={() => setPaymentModalOpen(false)}
@@ -1588,6 +1592,7 @@ export const App: React.FC = () => {
           console.log('[VitaNova Payment] Successful transaction:', txId);
         }}
       />
+      </Suspense>
 
       {/* ── LIVE VIDEO / VOICE CALL OVERLAY ── */}
       {activeCallClinician && callType && (
