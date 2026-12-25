@@ -6,13 +6,13 @@
  * The browser needs a TURN relay when a network (often mobile data) blocks a direct
  * device-to-device connection. This endpoint hands out short-lived relay passes.
  *
- * Option A — our own relay server (coturn, see turn-server/README.md). Preferred.
+ * Option A — our own relay server (coturn, see turn-server/README.md). Used only if B isn't set.
  *   TURN_HOST    — the relay server's public IP or domain
  *   TURN_SECRET  — the shared secret printed by turn-server/setup.sh
  *   Passes are signed here with HMAC-SHA1 (coturn "use-auth-secret" / TURN REST API),
  *   so the secret never reaches the browser and each pass expires on its own.
  *
- * Option B — Cloudflare Realtime TURN (used only if Option A isn't configured).
+ * Option B — Cloudflare Realtime TURN. Preferred: managed, first 1,000 GB a month free.
  *   CLOUDFLARE_TURN_KEY_ID, CLOUDFLARE_TURN_API_TOKEN
  *
  * Set these in Vercel → Settings → Environment Variables (and .env for local dev).
@@ -48,10 +48,11 @@ export async function getTurnIceServers(
   apiToken: string | undefined,
   own?: { host?: string; secret?: string }
 ): Promise<TurnResult> {
-  if (own?.host && own?.secret) {
-    return { status: 200, body: { iceServers: selfHostedIceServers(own.host.trim(), own.secret.trim()) } };
-  }
+  // Cloudflare first (managed, nothing to maintain); our own relay only if Cloudflare isn't set
   if (!keyId || !apiToken) {
+    if (own?.host && own?.secret) {
+      return { status: 200, body: { iceServers: selfHostedIceServers(own.host.trim(), own.secret.trim()) } };
+    }
     return { status: 503, body: { error: 'TURN relay is not configured.' } };
   }
   try {
