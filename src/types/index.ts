@@ -1,4 +1,4 @@
-// Wona - Core Healthcare Domain Types
+// WonaHealth - Core Healthcare Domain Types
 
 export type UserRole = 'patient' | 'doctor' | 'nurse' | 'midwife' | 'physiotherapist' | 'admin';
 

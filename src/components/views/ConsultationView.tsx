@@ -374,7 +374,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         setTimeout(() => scrollToBottom(), 100);
       }
     } catch (err) {
-      console.warn('[Wona] Send message error:', err);
+      console.warn('[WonaHealth] Send message error:', err);
     } finally {
       setIsSending(false);
       inputRef.current?.focus();
@@ -414,7 +414,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
       setRecordingSeconds(0);
       recordingTimerRef.current = setInterval(() => setRecordingSeconds((s) => s + 1), 1000);
     } catch (err) {
-      console.warn('[Wona] Mic access denied:', err);
+      console.warn('[WonaHealth] Mic access denied:', err);
       alert(t('cd.micNeeded'));
     }
   };
@@ -464,7 +464,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         setTimeout(() => scrollToBottom(), 100);
       }
     } catch (err) {
-      console.warn('[Wona] Send voice note error:', err);
+      console.warn('[WonaHealth] Send voice note error:', err);
     } finally {
       setIsSending(false);
       setAudioBlob(null);

@@ -1,4 +1,4 @@
-// Wona - Network Sentinel & Connectivity Detector
+// WonaHealth - Network Sentinel & Connectivity Detector
 import { NetworkState } from '../types';
 
 type NetworkCallback = (state: NetworkState, isSimulated: boolean) => void;
@@ -45,7 +45,7 @@ class NetworkSentinel {
 
   public setSimulatedOffline(simulated: boolean) {
     this.simulatedOffline = simulated;
-    console.log(`[Wona Network] Simulation mode changed: Offline = ${simulated}`);
+    console.log(`[WonaHealth Network] Simulation mode changed: Offline = ${simulated}`);
     this.notifyListeners();
   }
 
@@ -64,12 +64,12 @@ class NetworkSentinel {
   }
 
   private handleBrowserOnlineEvent() {
-    console.log('[Wona Network] Browser online event fired. Verifying with health ping...');
+    console.log('[WonaHealth Network] Browser online event fired. Verifying with health ping...');
     this.verifyActualConnectivity();
   }
 
   private handleBrowserOfflineEvent() {
-    console.log('[Wona Network] Browser offline event fired.');
+    console.log('[WonaHealth Network] Browser offline event fired.');
     this.currentState = 'offline';
     this.notifyListeners();
   }

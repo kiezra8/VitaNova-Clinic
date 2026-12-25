@@ -25,7 +25,7 @@ interface HeaderProps {
 }
 
 /**
- * Top bar: only the Wona logo + name (left) and the Emergency button (right).
+ * Top bar: only the WonaHealth logo + name (left) and the Emergency button (right).
  * Sign in, doctor login, admin and sync status live in the "More" menu (see Navigation).
  */
 /** Language picker: shows a short code (ENG, LUG, …) and opens the full list */
@@ -98,14 +98,14 @@ export const Header: React.FC<HeaderProps> = ({ onEmergencyClick, onNavigateHome
             type="button"
             className="flex items-center gap-2.5 select-none"
             onClick={onNavigateHome}
-            title="Wona home"
+            title="WonaHealth home"
           >
             <img
               src="/logo-emblem.png"
-              alt="Wona logo"
+              alt="WonaHealth logo"
               className="w-10 h-10 sm:w-11 sm:h-11 object-contain shrink-0"
             />
-            <span className="font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">Wona</span>
+            <span className="font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">WonaHealth</span>
           </button>
 
           <div className="flex items-center gap-2">

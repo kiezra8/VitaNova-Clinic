@@ -83,9 +83,9 @@ export async function purgeAllDemoData() {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(purgedKey, 'true');
     }
-    console.log('[Wona DB] Demo data purged. Ready for custom clinic data.');
+    console.log('[WonaHealth DB] Demo data purged. Ready for custom clinic data.');
   } catch (err) {
-    console.warn('[Wona DB] Error purging demo data:', err);
+    console.warn('[WonaHealth DB] Error purging demo data:', err);
   }
 }
 
@@ -103,9 +103,9 @@ export async function clearAllClinicData() {
       localStorage.removeItem('vitanova_patient_logged_in');
       localStorage.removeItem('vitanova_patient_user');
     }
-    console.log('[Wona DB] All clinic data cleared.');
+    console.log('[WonaHealth DB] All clinic data cleared.');
   } catch (err) {
-    console.warn('[Wona DB] Error clearing clinic data:', err);
+    console.warn('[WonaHealth DB] Error clearing clinic data:', err);
   }
 }
 
@@ -157,11 +157,11 @@ export async function seedInitialDataIfEmpty() {
         treatment: [
           'First-line antihypertensive medications: Calcium Channel Blockers (e.g. Amlodipine 5mg - 10mg)',
           'ACE inhibitors or ARBs (e.g. Lisinopril, Telmisartan) to shield kidney function',
-          'Daily home blood pressure monitoring logged directly in the Wona app',
+          'Daily home blood pressure monitoring logged directly in the WonaHealth app',
           'Regular kidney and cardiac function blood tests every 6 months',
           'Consistent medication compliance without abrupt cessation'
         ],
-        whenToSeekEmergency: 'If systolic blood pressure exceeds 180 mmHg or diastolic exceeds 110 mmHg, especially if accompanied by chest pressure, speech difficulty, or severe headache, call 999 or proceed to Wona Emergency Ward immediately.'
+        whenToSeekEmergency: 'If systolic blood pressure exceeds 180 mmHg or diastolic exceeds 110 mmHg, especially if accompanied by chest pressure, speech difficulty, or severe headache, call 999 or proceed to WonaHealth Emergency Ward immediately.'
       }
     },
     {
@@ -200,7 +200,7 @@ export async function seedInitialDataIfEmpty() {
         ],
         treatment: [
           'Oral biguanides: Metformin 500mg - 1000mg with meals to improve insulin sensitivity',
-          'Sulfonylureas or SGLT2 inhibitors as prescribed by your Wona physician',
+          'Sulfonylureas or SGLT2 inhibitors as prescribed by your WonaHealth physician',
           'Insulin therapy for poorly controlled or late-stage diabetes',
           'Daily glucose tracking (fasting target: 4.0 - 6.5 mmol/L, post-meal < 8.5 mmol/L)',
           'Daily diabetic foot inspections to prevent diabetic foot ulcers and gangrene'
@@ -288,7 +288,7 @@ export async function seedInitialDataIfEmpty() {
           'Magnesium Sulphate intravenous infusion for seizure prevention in severe pre-eclampsia',
           'Safe facility-based delivery by certified midwives or obstetricians'
         ],
-        whenToSeekEmergency: 'Vaginal bleeding, convulsions, intense headache, fever, or water breaking before labor begins are critical emergencies. Call Wona 24/7 Maternal Line at +256 800 200 999.'
+        whenToSeekEmergency: 'Vaginal bleeding, convulsions, intense headache, fever, or water breaking before labor begins are critical emergencies. Call WonaHealth 24/7 Maternal Line at +256 800 200 999.'
       }
     },
     {
@@ -363,7 +363,7 @@ export async function seedInitialDataIfEmpty() {
   const sampleWatch: WatchTelemetry = {
     id: 'watch_001',
     deviceId: 'vitanova_ble_pulse_994',
-    deviceName: 'Wona CareWatch Pro',
+    deviceName: 'WonaHealth CareWatch Pro',
     connected: true,
     batteryLevel: 84,
     heartRateCurrent: 71,
@@ -375,5 +375,5 @@ export async function seedInitialDataIfEmpty() {
 
   await db.watchTelemetry.add(sampleWatch);
 
-  console.log('[Wona DB] Initial clinical seed data populated successfully into IndexedDB.');
+  console.log('[WonaHealth DB] Initial clinical seed data populated successfully into IndexedDB.');
 }

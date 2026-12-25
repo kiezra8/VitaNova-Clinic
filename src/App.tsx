@@ -82,13 +82,13 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     whatsapp: '+256 772 888 888',
     email: 'israelerzrakisakye@gmail.com',
     inAppCallRoom: 'vitanova-doc-israel-kisakye',
-    bio: 'Chief Medical Officer at Wona. Over 12 years directing clinical telemedicine, chronic disease reversal, and family healthcare programs.',
+    bio: 'Chief Medical Officer at WonaHealth. Over 12 years directing clinical telemedicine, chronic disease reversal, and family healthcare programs.',
     languages: ['English', 'Luganda'],
     rating: 5.0,
     reviewCount: 164,
     registrationNumber: 'UMDPC-MED-2010-3104',
     education: 'MBChB (Makerere University), MSc Telemedicine (Edinburgh)',
-    hospitalAffiliation: 'Wona Central Nakawa Clinic & Mulago Referral',
+    hospitalAffiliation: 'WonaHealth Central Nakawa Clinic & Mulago Referral',
     conditionsTreated: [
       'Hypertension & Cardiovascular Health',
       'Diabetes Mellitus & Metabolic Therapy',
@@ -112,13 +112,13 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     whatsapp: '+256 702 110 334',
     email: 'mukasa.ronald@vitanova.ug',
     inAppCallRoom: 'vitanova-doc-mukasa',
-    bio: 'Senior Consultant Physician at Wona Nakawa. Over 14 years managing complex adult illnesses with a dedicated focus on hypertension control, heart failure prevention, and personalized lifestyle medicine.',
+    bio: 'Senior Consultant Physician at WonaHealth Nakawa. Over 14 years managing complex adult illnesses with a dedicated focus on hypertension control, heart failure prevention, and personalized lifestyle medicine.',
     languages: ['English', 'Luganda'],
     rating: 4.9,
     reviewCount: 128,
     registrationNumber: 'UMDPC-MED-2012-4821',
     education: 'MBChB (Makerere University), MMed Internal Medicine (Mulago)',
-    hospitalAffiliation: 'Mulago National Referral Hospital & Wona Nakawa Branch',
+    hospitalAffiliation: 'Mulago National Referral Hospital & WonaHealth Nakawa Branch',
     conditionsTreated: [
       'High Blood Pressure & Hypertension',
       'Heart Palpitations & Arrhythmia',
@@ -149,7 +149,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     reviewCount: 94,
     registrationNumber: 'UNMC-RN-2015-9943',
     education: 'BSc Nursing Science (Aga Khan University, Kampala)',
-    hospitalAffiliation: 'Wona Community Outreach & Kawempe General Hospital',
+    hospitalAffiliation: 'WonaHealth Community Outreach & Kawempe General Hospital',
     conditionsTreated: [
       'Chronic Diabetic Wound Dressing & Care',
       'Post-Surgical Suture Care & Inspection',
@@ -180,7 +180,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     reviewCount: 76,
     registrationNumber: 'UNMC-RM-2017-3310',
     education: 'Diploma in Midwifery (Nsambya School of Nursing & Midwifery)',
-    hospitalAffiliation: 'St. Francis Hospital Nsambya & Wona Maternal Center',
+    hospitalAffiliation: 'St. Francis Hospital Nsambya & WonaHealth Maternal Center',
     conditionsTreated: [
       'Antenatal Health Assessment & Guidance',
       'Postpartum Recovery & Bleeding Checks',
@@ -211,7 +211,7 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
     reviewCount: 62,
     registrationNumber: 'UPTA-PT-2018-0419',
     education: 'BSc Physiotherapy (Makerere University College of Health Sciences)',
-    hospitalAffiliation: 'CoRSU Rehabilitation Hospital & Wona Physio Clinic',
+    hospitalAffiliation: 'CoRSU Rehabilitation Hospital & WonaHealth Physio Clinic',
     conditionsTreated: [
       'Post-Stroke Movement Re-education',
       'Chronic Lower Back Pain & Sciatica',
@@ -531,7 +531,7 @@ export const App: React.FC = () => {
           } as MedicalRecordEntry);
         }
       } catch (err) {
-        console.warn('[Wona] Could not load saved data', err);
+        console.warn('[WonaHealth] Could not load saved data', err);
       }
     })();
   }, [isPatientLoggedIn, currentPatientId]);
@@ -651,7 +651,7 @@ export const App: React.FC = () => {
         timestamp: new Date().toISOString(),
         heartRate: simulatedNewTelemetry.heartRateCurrent,
         spO2: simulatedNewTelemetry.spO2Current,
-        notes: 'Automated BLE sync from Wona CareWatch Pro',
+        notes: 'Automated BLE sync from WonaHealth CareWatch Pro',
         recordedBy: 'CareWatch Pro',
         recordedByRole: 'patient',
         deviceId: simulatedNewTelemetry.deviceId
@@ -769,7 +769,7 @@ export const App: React.FC = () => {
       if (isForMe) {
         ringingSessionRef.current = callSessionId || null;
         setIncomingCall({
-          callerName: callerName || 'Wona Patient',
+          callerName: callerName || 'WonaHealth Patient',
           clinician: targetDoc,
           callType: type,
           sessionId: callSessionId,
@@ -904,7 +904,7 @@ export const App: React.FC = () => {
         });
       }
     } catch (err) {
-      console.warn('[Wona] Could not sync clinicians to Supabase:', err);
+      console.warn('[WonaHealth] Could not sync clinicians to Supabase:', err);
     }
   };
 
@@ -959,7 +959,7 @@ export const App: React.FC = () => {
     }
 
     await signOutDoctor();
-    return 'Your account is not yet authorized by the admin. Please contact Wona admin.';
+    return 'Your account is not yet authorized by the admin. Please contact WonaHealth admin.';
   };
 
   const handleDoctorLoginFromModal = (doctor: HealthcareWorker, adminFlag: boolean) => {
@@ -1055,7 +1055,7 @@ export const App: React.FC = () => {
       );
       await deletePatientAccount(id);
     } catch (err) {
-      console.error('[Wona] Account deletion failed', err);
+      console.error('[WonaHealth] Account deletion failed', err);
       alert(t('acc.deleteFailed'));
       return;
     }
@@ -1142,7 +1142,7 @@ export const App: React.FC = () => {
         patientDetails: details
       }
     }).catch(() => {
-      console.warn('[Wona] Could not reach Supabase to signal call.');
+      console.warn('[WonaHealth] Could not reach Supabase to signal call.');
     });
 
     // Record Call in Local History, Supabase call_logs, & Doctor Customers
@@ -1586,7 +1586,7 @@ export const App: React.FC = () => {
         amountUGX={paymentDetails.amountUGX}
         purpose={paymentDetails.purpose}
         onPaymentSuccess={(txId) => {
-          console.log('[Wona Payment] Successful transaction:', txId);
+          console.log('[WonaHealth Payment] Successful transaction:', txId);
         }}
       />
       </Suspense>

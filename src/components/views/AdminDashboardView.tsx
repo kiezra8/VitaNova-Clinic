@@ -218,7 +218,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
           languages: ['English', 'Luganda'],
           rating: 5,
           reviewCount: 1,
-          hospitalAffiliation: 'Wona'
+          hospitalAffiliation: 'WonaHealth'
         }),
         id,
         name,
@@ -251,7 +251,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
           languages: record.languages || ['English', 'Luganda'],
           verified: active,
           available: active,
-          hospitalAffiliation: record.hospitalAffiliation || 'Wona'
+          hospitalAffiliation: record.hospitalAffiliation || 'WonaHealth'
         },
         fPhotoFile
       );

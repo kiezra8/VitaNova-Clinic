@@ -28,7 +28,7 @@ export const WhatsAppFollowUpView: React.FC<WhatsAppFollowUpViewProps> = ({
       templateType: 'Appointment Reminder',
       scheduledTime: 'Today 08:00 AM',
       status: 'Delivered',
-      messagePreview: 'Wona: Reminder of your upcoming home nursing consultation today at 10:00 AM.',
+      messagePreview: 'WonaHealth: Reminder of your upcoming home nursing consultation today at 10:00 AM.',
       optedOut: false
     },
     {
@@ -38,7 +38,7 @@ export const WhatsAppFollowUpView: React.FC<WhatsAppFollowUpViewProps> = ({
       templateType: 'Medication Alert',
       scheduledTime: 'Yesterday 08:00 PM',
       status: 'Read',
-      messagePreview: 'Wona Health Reminder: Time for your evening blood pressure medication (Amlodipine).',
+      messagePreview: 'WonaHealth Reminder: Time for your evening blood pressure medication (Amlodipine).',
       optedOut: false
     },
     {
@@ -69,7 +69,7 @@ export const WhatsAppFollowUpView: React.FC<WhatsAppFollowUpViewProps> = ({
       templateType,
       scheduledTime: 'Just now',
       status: isOffline ? 'Offline Draft' : 'Delivered',
-      messagePreview: `Wona Health Alert [Privacy Protected]: New notification regarding ${templateType}. Open app to review securely.`,
+      messagePreview: `WonaHealth Alert [Privacy Protected]: New notification regarding ${templateType}. Open app to review securely.`,
       optedOut: false
     };
 

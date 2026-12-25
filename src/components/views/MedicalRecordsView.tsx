@@ -98,7 +98,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
   const [description, setDescription] = useState<string>('');
   const [doctorName, setDoctorName] = useState<string>('Dr. Israel Kisakye');
   const [doctorRole, setDoctorRole] = useState<string>('Medical Consultant');
-  const [clinicBranch, setClinicBranch] = useState<string>('Wona Central Clinic, Kampala');
+  const [clinicBranch, setClinicBranch] = useState<string>('WonaHealth Central Clinic, Kampala');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Category counts
@@ -293,7 +293,7 @@ export const MedicalRecordsView: React.FC<MedicalRecordsViewProps> = ({
   };
 
   const handleCopyNotes = (rec: MedicalRecordEntry) => {
-    const text = `[Wona — Medical Record]\nDate: ${formatUgDateTime(rec.timestamp)}\nCategory: ${rec.category.toUpperCase()}\nTitle: ${rec.title}\nClinician: ${rec.doctorName} (${rec.doctorRole})\nFacility: ${rec.clinicBranch}\n\nClinical Summary:\n${rec.description}`;
+    const text = `[WonaHealth — Medical Record]\nDate: ${formatUgDateTime(rec.timestamp)}\nCategory: ${rec.category.toUpperCase()}\nTitle: ${rec.title}\nClinician: ${rec.doctorName} (${rec.doctorRole})\nFacility: ${rec.clinicBranch}\n\nClinical Summary:\n${rec.description}`;
     navigator.clipboard.writeText(text);
     setCopyFeedbackId(rec.id);
     setTimeout(() => setCopyFeedbackId(null), 2500);

@@ -1,4 +1,4 @@
-// Wona Service Worker v2
+// WonaHealth Service Worker v2
 const CACHE_NAME = 'vitanova-app-shell-v2';
 const IMAGE_CACHE = 'vitanova-images-v1';
 const IMAGE_HOSTS = ['images.unsplash.com', 'skthogttabcvfvhqujra.supabase.co', 'i.pinimg.com'];
@@ -16,9 +16,9 @@ const STATIC_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Wona SW] Pre-caching offline app shell');
+      console.log('[WonaHealth SW] Pre-caching offline app shell');
       return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[Wona SW] Pre-cache non-fatal error:', err);
+        console.warn('[WonaHealth SW] Pre-cache non-fatal error:', err);
       });
     })
   );
@@ -32,7 +32,7 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME && key !== IMAGE_CACHE) {
-            console.log('[Wona SW] Removing old cache:', key);
+            console.log('[WonaHealth SW] Removing old cache:', key);
             return caches.delete(key);
           }
         })
@@ -57,7 +57,7 @@ self.addEventListener('fetch', (event) => {
       fetch(request).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
         const cachedIndex = await cache.match('/index.html');
-        return cachedIndex || new Response('Offline - Wona', { headers: { 'Content-Type': 'text/html' } });
+        return cachedIndex || new Response('Offline - WonaHealth', { headers: { 'Content-Type': 'text/html' } });
       })
     );
     return;

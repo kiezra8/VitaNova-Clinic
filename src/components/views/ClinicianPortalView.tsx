@@ -94,7 +94,7 @@ export const ClinicianPortalView: React.FC<ClinicianPortalViewProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600">Healthcare Worker Portal</span>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{clinicianTitle}</h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                Council Reg: <strong className="text-slate-800">UMDPC/8412</strong> • Wona Outreach Division
+                Council Reg: <strong className="text-slate-800">UMDPC/8412</strong> • WonaHealth Outreach Division
               </p>
             </div>
           </div>

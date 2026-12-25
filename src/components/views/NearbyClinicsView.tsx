@@ -308,7 +308,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
         )}
       </div>
 
-      {/* Map: you + Wona clinics */}
+      {/* Map: you + WonaHealth clinics */}
       <div className="relative">
         <ClinicMap
           user={user}
