@@ -25,3 +25,4 @@ DROP POLICY IF EXISTS "medical_records all" ON medical_records;
 CREATE POLICY "medical_records all" ON medical_records FOR ALL USING (true) WITH CHECK (true);
 
 -- Clinics are stored in Supabase Storage (site/clinics.json), so no table is needed for them.
+Mak
