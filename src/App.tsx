@@ -228,7 +228,22 @@ export const DEFAULT_CLINICIANS: HealthcareWorker[] = [
 export const App: React.FC = () => {
   const { t } = useLang();
   const [currentRole, setCurrentRole] = useState<UserRole>('patient');
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  // Addresses like /services/online-doctor/ open the app on the matching screen
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const path = window.location.pathname.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
+    const start: Record<string, NavTab> = {
+      '/services/online-doctor/': 'consultation',
+      '/services/maternal-care/': 'consultation',
+      '/services/home-nursing/': 'homecare',
+      '/services/clinics-near-me/': 'family',
+      '/about/': 'home'
+    };
+    if (start[path]) {
+      window.history.replaceState(null, '', '/' + window.location.search + window.location.hash);
+      return start[path];
+    }
+    return 'home';
+  });
   const [networkState, setNetworkState] = useState<NetworkState>(networkSentinel.getState());
   const [lowBandwidth, setLowBandwidth] = useState<boolean>(() => {
     return localStorage.getItem('vitanova_low_bandwidth') === 'true';
