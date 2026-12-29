@@ -17,6 +17,13 @@
 -- Safe to run more than once.
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- Runs a statement only if the table exists (some projects don't have every table)
+create or replace function pg_temp.wh_on(tbl text, stmt text) returns void
+language plpgsql as $$
+begin
+  if to_regclass('public.' || tbl) is not null then execute stmt; end if;
+end $$;
+
 -- ── 0. (Optional) set the admin password here instead of in the dashboard ──
 -- Remove the two dashes in front of the next line, replace NEW-PASSWORD, run, then put the dashes back.
 -- update auth.users set encrypted_password = extensions.crypt('NEW-PASSWORD', extensions.gen_salt('bf')) where lower(email) = 'israelezrakisakye@gmail.com';
@@ -106,80 +113,80 @@ begin
   end loop;
 end $$;
 
-alter table public.member_profiles    enable row level security;
-alter table public.vital_records      enable row level security;
-alter table public.medical_records    enable row level security;
-alter table public.home_care_requests enable row level security;
-alter table public.consultations      enable row level security;
-alter table public.messages           enable row level security;
-alter table public.call_logs          enable row level security;
-alter table public.call_signals       enable row level security;
-alter table public.sync_outbox_log    enable row level security;
-alter table public.clinicians         enable row level security;
-alter table public.education_articles enable row level security;
+select pg_temp.wh_on('member_profiles', 'alter table public.member_profiles enable row level security');
+select pg_temp.wh_on('vital_records', 'alter table public.vital_records enable row level security');
+select pg_temp.wh_on('medical_records', 'alter table public.medical_records enable row level security');
+select pg_temp.wh_on('home_care_requests', 'alter table public.home_care_requests enable row level security');
+select pg_temp.wh_on('consultations', 'alter table public.consultations enable row level security');
+select pg_temp.wh_on('messages', 'alter table public.messages enable row level security');
+select pg_temp.wh_on('call_logs', 'alter table public.call_logs enable row level security');
+select pg_temp.wh_on('call_signals', 'alter table public.call_signals enable row level security');
+select pg_temp.wh_on('sync_outbox_log', 'alter table public.sync_outbox_log enable row level security');
+select pg_temp.wh_on('clinicians', 'alter table public.clinicians enable row level security');
+select pg_temp.wh_on('education_articles', 'alter table public.education_articles enable row level security');
 
 -- ── 4. New rules ──────────────────────────────────────────────────────────
 -- Patient profiles
-create policy wh_profiles_read   on public.member_profiles for select to authenticated
-  using (owner_uid = auth.uid() or public.wh_is_staff());
-create policy wh_profiles_add    on public.member_profiles for insert to authenticated
-  with check (owner_uid = auth.uid());
-create policy wh_profiles_change on public.member_profiles for update to authenticated
+select pg_temp.wh_on('member_profiles', 'create policy wh_profiles_read   on public.member_profiles for select to authenticated
+  using (owner_uid = auth.uid() or public.wh_is_staff())');
+select pg_temp.wh_on('member_profiles', 'create policy wh_profiles_add    on public.member_profiles for insert to authenticated
+  with check (owner_uid = auth.uid())');
+select pg_temp.wh_on('member_profiles', 'create policy wh_profiles_change on public.member_profiles for update to authenticated
   using (owner_uid = auth.uid() or public.wh_is_staff()
-         or (owner_uid is null and lower(coalesce(email,'')) = lower(coalesce(auth.jwt() ->> 'email','-'))))
-  with check (owner_uid = auth.uid() or public.wh_is_staff());
-create policy wh_profiles_remove on public.member_profiles for delete to authenticated
-  using (owner_uid = auth.uid() or public.wh_is_admin());
+         or (owner_uid is null and lower(coalesce(email,'''')) = lower(coalesce(auth.jwt() ->> ''email'',''-''))))
+  with check (owner_uid = auth.uid() or public.wh_is_staff())');
+select pg_temp.wh_on('member_profiles', 'create policy wh_profiles_remove on public.member_profiles for delete to authenticated
+  using (owner_uid = auth.uid() or public.wh_is_admin())');
 
 -- Health data: the patient themself, or staff
-create policy wh_vitals on public.vital_records for all to authenticated
+select pg_temp.wh_on('vital_records', 'create policy wh_vitals on public.vital_records for all to authenticated
   using (member_id = any(public.wh_my_ids()) or public.wh_is_staff())
-  with check (member_id = any(public.wh_my_ids()) or public.wh_is_staff());
-create policy wh_records on public.medical_records for all to authenticated
+  with check (member_id = any(public.wh_my_ids()) or public.wh_is_staff())');
+select pg_temp.wh_on('medical_records', 'create policy wh_records on public.medical_records for all to authenticated
   using (patient_id = any(public.wh_my_ids()) or public.wh_is_staff())
-  with check (patient_id = any(public.wh_my_ids()) or public.wh_is_staff());
-create policy wh_requests on public.home_care_requests for all to authenticated
+  with check (patient_id = any(public.wh_my_ids()) or public.wh_is_staff())');
+select pg_temp.wh_on('home_care_requests', 'create policy wh_requests on public.home_care_requests for all to authenticated
   using (member_id = any(public.wh_my_ids()) or public.wh_is_staff())
-  with check (member_id = any(public.wh_my_ids()) or public.wh_is_staff());
-create policy wh_consults on public.consultations for all to authenticated
+  with check (member_id = any(public.wh_my_ids()) or public.wh_is_staff())');
+select pg_temp.wh_on('consultations', 'create policy wh_consults on public.consultations for all to authenticated
   using (member_id = any(public.wh_my_ids()) or public.wh_is_staff())
-  with check (member_id = any(public.wh_my_ids()) or public.wh_is_staff());
+  with check (member_id = any(public.wh_my_ids()) or public.wh_is_staff())');
 
 -- Messages: only the two people in the conversation (and the admin)
-create policy wh_msg_read   on public.messages for select to authenticated
-  using (sender_id = any(public.wh_my_ids()) or recipient_id = any(public.wh_my_ids()) or public.wh_is_admin());
-create policy wh_msg_send   on public.messages for insert to authenticated
-  with check (sender_id = any(public.wh_my_ids()));
-create policy wh_msg_change on public.messages for update to authenticated
-  using (sender_id = any(public.wh_my_ids()) or recipient_id = any(public.wh_my_ids()));
-create policy wh_msg_remove on public.messages for delete to authenticated
-  using (sender_id = any(public.wh_my_ids()) or public.wh_is_admin());
+select pg_temp.wh_on('messages', 'create policy wh_msg_read   on public.messages for select to authenticated
+  using (sender_id = any(public.wh_my_ids()) or recipient_id = any(public.wh_my_ids()) or public.wh_is_admin())');
+select pg_temp.wh_on('messages', 'create policy wh_msg_send   on public.messages for insert to authenticated
+  with check (sender_id = any(public.wh_my_ids()))');
+select pg_temp.wh_on('messages', 'create policy wh_msg_change on public.messages for update to authenticated
+  using (sender_id = any(public.wh_my_ids()) or recipient_id = any(public.wh_my_ids()))');
+select pg_temp.wh_on('messages', 'create policy wh_msg_remove on public.messages for delete to authenticated
+  using (sender_id = any(public.wh_my_ids()) or public.wh_is_admin())');
 
 -- Call history
-create policy wh_calls_read   on public.call_logs for select to authenticated
-  using (caller_id = any(public.wh_my_ids()) or callee_id = any(public.wh_my_ids()) or public.wh_is_admin());
-create policy wh_calls_add    on public.call_logs for insert to authenticated
-  with check (caller_id = any(public.wh_my_ids()) or callee_id = any(public.wh_my_ids()));
-create policy wh_calls_change on public.call_logs for update to authenticated
-  using (caller_id = any(public.wh_my_ids()) or callee_id = any(public.wh_my_ids()) or public.wh_is_admin());
+select pg_temp.wh_on('call_logs', 'create policy wh_calls_read   on public.call_logs for select to authenticated
+  using (caller_id = any(public.wh_my_ids()) or callee_id = any(public.wh_my_ids()) or public.wh_is_admin())');
+select pg_temp.wh_on('call_logs', 'create policy wh_calls_add    on public.call_logs for insert to authenticated
+  with check (caller_id = any(public.wh_my_ids()) or callee_id = any(public.wh_my_ids()))');
+select pg_temp.wh_on('call_logs', 'create policy wh_calls_change on public.call_logs for update to authenticated
+  using (caller_id = any(public.wh_my_ids()) or callee_id = any(public.wh_my_ids()) or public.wh_is_admin())');
 
 -- Call set-up messages: signed-in people only
-create policy wh_signals on public.call_signals for all to authenticated using (true) with check (true);
+select pg_temp.wh_on('call_signals', 'create policy wh_signals on public.call_signals for all to authenticated using (true) with check (true)');
 
 -- Offline sync log: anyone signed in may write, only the admin may read
-create policy wh_sync_add  on public.sync_outbox_log for insert to authenticated with check (true);
-create policy wh_sync_read on public.sync_outbox_log for select to authenticated using (public.wh_is_admin());
+select pg_temp.wh_on('sync_outbox_log', 'create policy wh_sync_add  on public.sync_outbox_log for insert to authenticated with check (true)');
+select pg_temp.wh_on('sync_outbox_log', 'create policy wh_sync_read on public.sync_outbox_log for select to authenticated using (public.wh_is_admin())');
 
 -- Staff directory: everyone may read the public columns; only the admin may change it
-create policy wh_staff_read   on public.clinicians for select to anon, authenticated using (true);
-create policy wh_staff_add    on public.clinicians for insert to authenticated with check (public.wh_is_admin());
-create policy wh_staff_change on public.clinicians for update to authenticated using (public.wh_is_admin()) with check (public.wh_is_admin());
-create policy wh_staff_remove on public.clinicians for delete to authenticated using (public.wh_is_admin());
+select pg_temp.wh_on('clinicians', 'create policy wh_staff_read   on public.clinicians for select to anon, authenticated using (true)');
+select pg_temp.wh_on('clinicians', 'create policy wh_staff_add    on public.clinicians for insert to authenticated with check (public.wh_is_admin())');
+select pg_temp.wh_on('clinicians', 'create policy wh_staff_change on public.clinicians for update to authenticated using (public.wh_is_admin()) with check (public.wh_is_admin())');
+select pg_temp.wh_on('clinicians', 'create policy wh_staff_remove on public.clinicians for delete to authenticated using (public.wh_is_admin())');
 
 -- Health education: everyone may read; staff may publish
-create policy wh_edu_read   on public.education_articles for select to anon, authenticated using (true);
-create policy wh_edu_write  on public.education_articles for all to authenticated
-  using (public.wh_is_staff()) with check (public.wh_is_staff());
+select pg_temp.wh_on('education_articles', 'create policy wh_edu_read   on public.education_articles for select to anon, authenticated using (true)');
+select pg_temp.wh_on('education_articles', 'create policy wh_edu_write  on public.education_articles for all to authenticated
+  using (public.wh_is_staff()) with check (public.wh_is_staff())');
 
 -- ── 5. Staff contact details are private ──────────────────────────────────
 alter table public.clinicians drop column if exists password;
@@ -264,17 +271,24 @@ grant execute on function public.wh_set_staff_password(text, text) to authentica
 create or replace function public.delete_my_account()
 returns void
 language plpgsql security definer set search_path = public, auth as $$
-declare uid uuid := auth.uid(); pids text[];
+declare uid uuid := auth.uid(); pids text[]; d record;
 begin
   if uid is null then raise exception 'Not signed in'; end if;
   select coalesce(array_agg(id), '{}') into pids from public.member_profiles where owner_uid = uid;
-  delete from public.vital_records      where member_id  = any(pids);
-  delete from public.medical_records    where patient_id = any(pids);
-  delete from public.home_care_requests where member_id  = any(pids);
-  delete from public.consultations      where member_id  = any(pids);
-  delete from public.messages           where sender_id  = any(pids) or recipient_id = any(pids);
-  delete from public.call_logs          where caller_id  = any(pids) or callee_id    = any(pids);
-  delete from public.member_profiles    where id         = any(pids);
+  for d in select * from (values
+      ('vital_records', 'member_id = any($1)'),
+      ('medical_records', 'patient_id = any($1)'),
+      ('home_care_requests', 'member_id = any($1)'),
+      ('consultations', 'member_id = any($1)'),
+      ('messages', 'sender_id = any($1) or recipient_id = any($1)'),
+      ('call_logs', 'caller_id = any($1) or callee_id = any($1)')
+    ) as t(tbl, cond)
+  loop
+    if to_regclass('public.' || d.tbl) is not null then
+      execute format('delete from public.%I where %s', d.tbl, d.cond) using pids;
+    end if;
+  end loop;
+  delete from public.member_profiles where id = any(pids);
   delete from auth.users where id = uid;
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
@@ -306,4 +320,5 @@ end $$;
 -- Clean-up of a test row made while checking account deletion
 delete from public.member_profiles where id = 'pat_delete_probe';
 
--- Done. Check: select * from public.app_admins;  (should show 1 row — your admin login)
+-- Done. This should show 1 row (your admin login):
+select * from public.app_admins;
