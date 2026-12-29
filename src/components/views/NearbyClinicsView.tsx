@@ -133,36 +133,44 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
     [lookupPlace]
   );
 
-  // Phones give a rough fix first (Wi-Fi / mobile network) and a precise GPS fix a few seconds later.
-  // Keep listening for up to 25 s and always show the most accurate reading.
+  // Live position: keep listening the whole time this screen is open, so the blue dot
+  // moves as the person moves. Phones give a rough fix first (Wi-Fi / mobile network)
+  // and a precise GPS fix a few seconds later.
+  const [recenterKey, setRecenterKey] = useState(0);
+  const lastFixRef = useRef<{ acc: number; at: number } | null>(null);
   const locate = useCallback(
     (silent = false) => {
+      if (!silent) setRecenterKey((k) => k + 1);
       if (!navigator.geolocation) {
         if (!silent) setGeoError(t('nc.locationOff'));
         return;
       }
-      stopWatching();
       setPickingMe(false);
+      if (watchRef.current !== null) return; // already following
       setLocating(true);
       setGeoError(null);
-      let best = Infinity;
       watchRef.current = navigator.geolocation.watchPosition(
         (pos) => {
           const acc = pos.coords.accuracy || 9999;
-          if (acc >= best) return;
-          best = acc;
+          const now = Date.now();
+          const last = lastFixRef.current;
+          // Ignore a much rougher reading that arrives right after a precise one
+          if (last && acc > last.acc * 3 && acc > 100 && now - last.at < 20000) return;
+          lastFixRef.current = { acc, at: now };
           const c = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: acc };
           setUser(c);
+          setLocating(false);
+          setGeoError(null);
           placeLookup(c.lat, c.lng);
-          if (acc <= 25) stopWatching(); // good enough
         },
-        () => {
+        (err) => {
+          // Timeouts just mean "no new reading yet"; keep listening
+          if (err.code === err.TIMEOUT) return;
           stopWatching();
-          if (!silent) setGeoError(t('nc.locationOff'));
+          if (!silent || err.code === err.PERMISSION_DENIED) setGeoError(t('nc.locationOff'));
         },
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 30000, maximumAge: 5000 }
       );
-      stopTimerRef.current = window.setTimeout(stopWatching, 25000);
     },
     [placeLookup, stopWatching, t]
   );
@@ -315,6 +323,7 @@ export const NearbyClinicsView: React.FC<NearbyClinicsViewProps> = ({ isAdmin = 
           points={points}
           onPointClick={scrollToClinic}
           onPick={pickingMe ? setMyPlace : undefined}
+          recenterKey={recenterKey}
           className="w-full h-64 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 z-0"
         />
         <button

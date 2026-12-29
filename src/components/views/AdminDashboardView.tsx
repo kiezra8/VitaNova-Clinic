@@ -71,6 +71,38 @@ const STATUS_LABEL: Record<string, string> = {
   ringing: 'adm.st.ringing'
 };
 
+// Suggestions for the specialty box (the admin can also type any other)
+const SPECIALTIES = [
+  'General Doctor',
+  'Family Medicine',
+  'Internal Medicine',
+  'Cardiologist',
+  'Paediatrician',
+  'Obstetrician & Gynaecologist',
+  'Midwife',
+  'Surgeon',
+  'Orthopaedic Surgeon',
+  'Dermatologist',
+  'Psychiatrist',
+  'Neurologist',
+  'Ophthalmologist',
+  'ENT Specialist',
+  'Dentist',
+  'Urologist',
+  'Oncologist',
+  'Endocrinologist (Diabetes)',
+  'Pulmonologist',
+  'Gastroenterologist',
+  'Radiologist',
+  'Physiotherapist',
+  'Nutritionist',
+  'Pharmacist',
+  'Counsellor',
+  'Registered Nurse',
+  'Home Care Nurse',
+  'Nanny / Carer'
+];
+
 export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
   clinicians = [],
   onUpdateClinicians,
@@ -200,12 +232,15 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
     const newId = `doc_${Date.now()}`;
     try {
       // 1. Login (new doctor, or an existing doctor who has no login yet)
+      let passwordNote: string | null = null;
       if (password) {
-        const { error } = await createDoctorLogin(email, password, editing?.id || newId);
-        if (error) {
+        const { error, existed } = await createDoctorLogin(email, password, editing?.id || newId);
+        if (error && !(editing && existed)) {
           showToast('error', error);
           return;
         }
+        // Editing: still save the other details if only the password could not change
+        if (error) passwordNote = error;
       }
 
       // 2. Profile
@@ -265,6 +300,10 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       const others = clinicians.filter((c) => c.id !== record.id);
       onUpdateClinicians(editing ? clinicians.map((c) => (c.id === record.id ? record : c)) : [record, ...others]);
       setFormOpen(false);
+      if (passwordNote) {
+        showToast('error', passwordNote);
+        return;
+      }
       showToast(
         'ok',
         editing
@@ -568,7 +607,7 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
 
             {[
               { label: tr('auth.fullName'), value: fName, set: setFName, type: 'text', required: true, placeholder: 'Dr. Jane Kigozi' },
-              { label: tr('adm.specialty'), value: fSpecialty, set: setFSpecialty, type: 'text', placeholder: 'General Doctor' },
+              { label: tr('adm.specialty'), value: fSpecialty, set: setFSpecialty, type: 'text', placeholder: 'General Doctor', list: 'wh-specialties' },
               { label: tr('adm.emailSignIn'), value: fEmail, set: setFEmail, type: 'email', required: true, placeholder: 'doctor@vitanova.ug' }
             ].map((f) => (
               <label key={f.label} className="block">
@@ -579,10 +618,16 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
                   value={f.value}
                   placeholder={f.placeholder}
                   onChange={(e) => f.set(e.target.value)}
+                  list={(f as any).list}
                   className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
                 />
               </label>
             ))}
+            <datalist id="wh-specialties">
+              {SPECIALTIES.map((sp) => (
+                <option key={sp} value={sp} />
+              ))}
+            </datalist>
 
             <label className="block">
               <span className="text-xs font-semibold text-slate-600">

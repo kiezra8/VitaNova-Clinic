@@ -53,7 +53,7 @@ export const createDoctorLogin = async (
   email: string,
   password: string,
   clinicianId?: string
-): Promise<{ error: string | null }> => {
+): Promise<{ error: string | null; existed?: boolean }> => {
   const cleanEmail = email.toLowerCase().trim();
   if (!cleanEmail || !password) return { error: 'Email and password are required.' };
   if (password.length < 6) return { error: 'The password must be at least 6 characters.' };
@@ -78,7 +78,13 @@ export const createDoctorLogin = async (
       }
     }
     if (already) {
-      return { error: 'This email already has a login. Use a different email, or keep the existing password.' };
+      // The login exists: the admin sets the new password instead (needs the security SQL)
+      const reset = await supabase.rpc('wh_set_staff_password', { p_email: cleanEmail, p_password: password });
+      if (!reset.error) return { error: null, existed: true };
+      return {
+        error: 'This email already has a login, so its password could not be changed here.',
+        existed: true
+      };
     }
     if (error) return { error: error.message };
     return { error: null };

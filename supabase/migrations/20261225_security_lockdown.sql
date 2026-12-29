@@ -239,6 +239,27 @@ end $$;
 revoke all on function public.wh_link_staff(text, text) from public, anon;
 grant execute on function public.wh_link_staff(text, text) to authenticated;
 
+-- The admin sets a new password for a staff login (only staff logins, never patients)
+create or replace function public.wh_set_staff_password(p_email text, p_password text)
+returns void
+language plpgsql security definer set search_path = public, auth, extensions as $$
+declare uid uuid;
+begin
+  if not public.wh_is_admin() then raise exception 'Only the admin can do this'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'The password must be at least 6 characters.'; end if;
+  select u.id into uid from auth.users u
+    join public.staff_accounts s on s.user_id = u.id
+   where lower(u.email) = lower(trim(p_email)) limit 1;
+  if uid is null then raise exception 'No staff login found for %', p_email; end if;
+  update auth.users
+     set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')),
+         email_confirmed_at = coalesce(email_confirmed_at, now()),
+         updated_at = now()
+   where id = uid;
+end $$;
+revoke all on function public.wh_set_staff_password(text, text) from public, anon;
+grant execute on function public.wh_set_staff_password(text, text) to authenticated;
+
 -- ── 6. Delete Account (uses the profile owner, not anything the user can fake) ──
 create or replace function public.delete_my_account()
 returns void

@@ -136,6 +136,37 @@ const Avatar: React.FC<{ name: string; src?: string; size?: string }> = ({ name,
     </div>
   );
 
+// Everyday words → specialty words, so patients can search the way they talk
+const SEARCH_SYNONYMS: [RegExp, string[]][] = [
+  [/heart|cardi|blood pressure|hypertension|\bbp\b/, ['cardi', 'internal medicine']],
+  [/child|kid|baby|infant|paed|ped/, ['paediatric', 'paediatrician', 'pediatric', 'child']],
+  [/pregnan|birth|maternal|midwi|obstet|gyn|women|antenatal/, ['midwi', 'obstet', 'gyn', 'maternal']],
+  [/skin|rash|derma|acne/, ['derma', 'skin']],
+  [/mental|depress|stress|anxiety|psych|counsel/, ['psych', 'counsel', 'mental']],
+  [/bone|joint|fracture|ortho|back pain/, ['ortho', 'bone', 'physio']],
+  [/eye|vision|ophth/, ['ophth', 'eye']],
+  [/\bears?\b|nose|throat|\bent\b/, ['ent specialist', 'otolaryng', 'ear, nose']],
+  [/teeth|tooth|dent/, ['dentist', 'dental']],
+  [/diabet|sugar|endocr/, ['diabet', 'endocr']],
+  [/brain|nerve|neuro|seizure|epilep/, ['neuro']],
+  [/lung|chest|breath|asthma|pulmo/, ['pulmo', 'chest', 'lung']],
+  [/stomach|gut|digest|gastro|liver/, ['gastro', 'stomach']],
+  [/cancer|tumou?r|onco/, ['onco', 'cancer']],
+  [/kidney|urin|\buro/, ['urolog', 'kidney', 'nephro']],
+  [/surg|operation/, ['surg']],
+  [/general|gp|family|checkup|check-up/, ['general', 'family', 'gp', 'physician']],
+  [/nurs|home care|bedside/, ['nurse', 'nursing', 'home care']],
+  [/nann|carer|caregiver/, ['nann', 'carer']],
+  [/physio|exercise|rehab/, ['physio']],
+  [/food|diet|nutri|weight/, ['nutri', 'diet']]
+];
+
+const expandSearch = (q: string): string[] => {
+  const terms = new Set<string>([q]);
+  for (const [re, words] of SEARCH_SYNONYMS) if (re.test(q)) words.forEach((w) => terms.add(w));
+  return [...terms];
+};
+
 export const ConsultationView: React.FC<ConsultationViewProps> = ({
   clinicians,
   networkState,
@@ -547,9 +578,12 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
   const isGeneral = (d: HealthcareWorker) => /general|family|gp\b|physician|primary/i.test(d.specialty || '');
   const specialties = Array.from(new Set(doctorsOnCall.map((d) => d.specialty).filter(Boolean))).slice(0, 8);
   const q = searchQuery.trim().toLowerCase();
-  const doctorList = doctorsOnCall.filter((d) => {
-    const matchesQ =
-      !q || d.name.toLowerCase().includes(q) || (d.specialty || '').toLowerCase().includes(q);
+  // Searching looks through every health worker (doctors, nurses, midwives…), by name,
+  // specialty, profession, conditions treated, and everyday words ("heart" finds cardiologists).
+  const searchTerms = q ? expandSearch(q) : [];
+  const doctorList = (q ? clinicians.filter((c) => c.verified !== false) : doctorsOnCall).filter((d) => {
+    const hay = [d.name, d.specialty, d.profession, ...(d.conditionsTreated || [])].join(' ').toLowerCase();
+    const matchesQ = !q || searchTerms.some((term) => hay.includes(term));
     const matchesF =
       specialtyFilter === 'all' || (specialtyFilter === 'general' ? isGeneral(d) : d.specialty === specialtyFilter);
     return matchesQ && matchesF;

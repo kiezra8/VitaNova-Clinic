@@ -61,24 +61,66 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
 
   const connect = async () => {
     setError(null);
-    setConnecting(true);
+    const bt = (navigator as any).bluetooth;
     try {
-      const device = await (navigator as any).bluetooth.requestDevice({
-        filters: [{ services: [HEART_RATE_SERVICE] }],
-        optionalServices: [BATTERY_SERVICE]
+      if (bt.getAvailability && !(await bt.getAvailability())) {
+        setError(t('cw.btOff'));
+        return;
+      }
+    } catch {
+      /* can't tell: try anyway */
+    }
+    setConnecting(true);
+    let device: any = null;
+    try {
+      // List every nearby Bluetooth device: many watches only reveal heart rate after connecting
+      device = await bt.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [HEART_RATE_SERVICE, BATTERY_SERVICE]
       });
+    } catch (e: any) {
+      setConnecting(false);
+      // NotFoundError = the person closed the list without choosing
+      if (e?.name === 'SecurityError' || e?.name === 'NotAllowedError') setError(t('cw.btOff'));
+      else if (e?.name !== 'NotFoundError') setError(t('cw.connectError'));
+      return;
+    }
+
+    const name = device.name || 'Watch';
+    try {
       deviceRef.current = device;
       device.addEventListener('gattserverdisconnected', () => {
         setDeviceName(null);
         setLiveHr(null);
+        setBattery(null);
       });
       const server = await device.gatt.connect();
-      setDeviceName(device.name || 'Watch');
 
-      const hrService = await server.getPrimaryService(HEART_RATE_SERVICE);
-      const hrChar = await hrService.getCharacteristic(HEART_RATE_MEASUREMENT);
-      hrChar.addEventListener('characteristicvaluechanged', (e: any) => setLiveHr(parseHeartRate(e.target.value)));
+      let hrChar: any;
+      try {
+        const hrService = await server.getPrimaryService(HEART_RATE_SERVICE);
+        hrChar = await hrService.getCharacteristic(HEART_RATE_MEASUREMENT);
+      } catch {
+        // Connected, but this watch does not share heart rate the standard way
+        try {
+          device.gatt.disconnect();
+        } catch {
+          /* ignore */
+        }
+        deviceRef.current = null;
+        setError(t('cw.noHrService', { name }));
+        return;
+      }
+
+      hrChar.addEventListener('characteristicvaluechanged', (e: any) => {
+        try {
+          setLiveHr(parseHeartRate(e.target.value));
+        } catch {
+          /* skip a bad reading */
+        }
+      });
       await hrChar.startNotifications();
+      setDeviceName(name);
 
       try {
         const bService = await server.getPrimaryService(BATTERY_SERVICE);
@@ -87,10 +129,8 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
       } catch {
         setBattery(null); // not every watch shares its battery level
       }
-    } catch (e: any) {
-      if (e?.name !== 'NotFoundError') {
-        setError(t('cw.connectError'));
-      }
+    } catch {
+      setError(t('cw.connectError'));
     } finally {
       setConnecting(false);
     }
@@ -207,6 +247,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
         )}
 
         {error && <p className="text-sm text-rose-600">{error}</p>}
+        {connecting && <p className="text-sm text-slate-500">{t('cw.pickHint')}</p>}
 
         {!bluetoothSupported && (
           <p className="text-sm text-slate-600 flex items-start gap-2">

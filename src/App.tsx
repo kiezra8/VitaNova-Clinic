@@ -19,6 +19,7 @@ import {
 // Layout Components
 import { Header } from './components/layout/Header';
 import { Navigation, MorePage, NavTab } from './components/layout/Navigation';
+import { ScreenErrorBoundary } from './components/layout/ScreenErrorBoundary';
 
 // Views
 import { PublicLandingView } from './components/views/PublicLandingView';
@@ -1359,6 +1360,7 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <ScreenErrorBoundary resetKey={activeTab}>
         <Suspense fallback={<div className="flex justify-center py-16"><div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin" /></div>}>
         {/* Public Website View */}
         {activeTab === 'landing' && (
@@ -1613,6 +1615,7 @@ export const App: React.FC = () => {
           />
         )}
         </Suspense>
+        </ScreenErrorBoundary>
       </main>
 
       {/* Uganda Mobile Money Payment Modal */}
