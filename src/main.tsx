@@ -4,6 +4,9 @@ import App from './App';
 import { LanguageProvider } from './lib/i18n';
 import './index.css';
 import { getCachedHomeContent } from './lib/homeContent';
+import { routeApiToSite } from './lib/native';
+
+routeApiToSite();
 
 // Open the app straight away. The home page refreshes its own content in the
 // background, so nothing here waits on the network.

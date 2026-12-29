@@ -4,10 +4,16 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // api/turn.ts
 var CREDENTIAL_TTL_SEC = 12 * 60 * 60;
 var PROVIDER_TIMEOUT_MS = 6e3;
+var CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
 var json = /* @__PURE__ */ __name((body, status = 200) => new Response(JSON.stringify(body), {
   status,
-  headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+  headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
 }), "json");
+var onRequestOptions = /* @__PURE__ */ __name(() => new Response(null, { status: 204, headers: CORS }), "onRequestOptions");
 function toBase64(buf) {
   let bin = "";
   for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
@@ -361,6 +367,13 @@ var routes = [
     method: "GET",
     middlewares: [],
     modules: [onRequestGet]
+  },
+  {
+    routePath: "/api/turn",
+    mountPath: "/api",
+    method: "OPTIONS",
+    middlewares: [],
+    modules: [onRequestOptions]
   },
   {
     routePath: "/",
@@ -880,7 +893,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-LigZrp/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-ai6vyf/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -912,7 +925,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-LigZrp/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-ai6vyf/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

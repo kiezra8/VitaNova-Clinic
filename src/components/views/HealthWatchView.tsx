@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Watch, Bluetooth, BluetoothOff, Heart, Battery, Plus, CheckCircle2 } from 'lucide-react';
 import { VitalRecord } from '../../types';
 import { useLang } from '../../lib/i18n';
+import { isNativeApp } from '../../lib/native';
 
 interface HealthWatchViewProps {
   patientId: string;
@@ -21,12 +22,19 @@ const parseHeartRate = (value: DataView) => {
   return flags & 0x1 ? value.getUint16(1, true) : value.getUint8(1);
 };
 
+// The same services by number, for the Android app (it talks to Bluetooth through the phone, not Chrome)
+const uuid = (n: number) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
+const HR_UUID = uuid(0x180d);
+const HR_MEASUREMENT_UUID = uuid(0x2a37);
+const BATTERY_UUID = uuid(0x180f);
+const BATTERY_LEVEL_UUID = uuid(0x2a19);
+
 const fmtWhen = (iso: string) =>
   new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vitals, onAddVital }) => {
   const { t } = useLang();
-  const bluetoothSupported = typeof navigator !== 'undefined' && !!(navigator as any).bluetooth;
+  const bluetoothSupported = isNativeApp || (typeof navigator !== 'undefined' && !!(navigator as any).bluetooth);
 
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -43,24 +51,110 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
   const [spo2, setSpo2] = useState('');
   const [temp, setTemp] = useState('');
 
-  useEffect(
-    () => () => {
+  const dropDevice = () => {
+    const d = deviceRef.current;
+    deviceRef.current = null;
+    if (!d) return;
+    if (d.nativeId) {
+      import('@capacitor-community/bluetooth-le').then(({ BleClient }) => BleClient.disconnect(d.nativeId)).catch(() => {});
+    } else {
       try {
-        deviceRef.current?.gatt?.disconnect();
+        d.gatt?.disconnect();
       } catch {
         /* ignore */
       }
-    },
-    []
-  );
+    }
+  };
+
+  useEffect(() => () => dropDevice(), []);
 
   const flash = (msg: string) => {
     setSaved(msg);
     setTimeout(() => setSaved(null), 3000);
   };
 
+  // Android app: the phone's own Bluetooth
+  const connectNative = async () => {
+    const { BleClient } = await import('@capacitor-community/bluetooth-le');
+    try {
+      await BleClient.initialize({ androidNeverForLocation: true });
+    } catch {
+      setError(t('cw.btOff')); // permission refused or no Bluetooth on this phone
+      return;
+    }
+    try {
+      if (!(await BleClient.isEnabled())) {
+        try {
+          await BleClient.requestEnable();
+        } catch {
+          /* the person said no */
+        }
+        if (!(await BleClient.isEnabled())) {
+          setError(t('cw.btOff'));
+          return;
+        }
+      }
+    } catch {
+      /* can't tell: try anyway */
+    }
+
+    setConnecting(true);
+    let device: { deviceId: string; name?: string };
+    try {
+      // List every nearby Bluetooth device: many watches only reveal heart rate after connecting
+      device = await BleClient.requestDevice({ optionalServices: [HR_UUID, BATTERY_UUID] });
+    } catch (e: any) {
+      setConnecting(false);
+      if (!/cancel/i.test(String(e?.message || e))) setError(t('cw.connectError'));
+      return;
+    }
+
+    const name = device.name || 'Watch';
+    const id = device.deviceId;
+    try {
+      await BleClient.connect(id, () => {
+        deviceRef.current = null;
+        setDeviceName(null);
+        setLiveHr(null);
+        setBattery(null);
+      });
+      deviceRef.current = { nativeId: id };
+
+      const services = await BleClient.getServices(id);
+      const has = (u: string) => services.some((sv) => sv.uuid.toLowerCase() === u);
+      if (!has(HR_UUID)) {
+        dropDevice();
+        setError(t('cw.noHrService', { name }));
+        return;
+      }
+
+      await BleClient.startNotifications(id, HR_UUID, HR_MEASUREMENT_UUID, (value) => {
+        try {
+          setLiveHr(parseHeartRate(value));
+        } catch {
+          /* skip a bad reading */
+        }
+      });
+      setDeviceName(name);
+
+      if (has(BATTERY_UUID)) {
+        try {
+          setBattery((await BleClient.read(id, BATTERY_UUID, BATTERY_LEVEL_UUID)).getUint8(0));
+        } catch {
+          setBattery(null);
+        }
+      } else setBattery(null);
+    } catch {
+      dropDevice();
+      setError(t('cw.connectError'));
+    } finally {
+      setConnecting(false);
+    }
+  };
+
   const connect = async () => {
     setError(null);
+    if (isNativeApp) return connectNative();
     const bt = (navigator as any).bluetooth;
     try {
       if (bt.getAvailability && !(await bt.getAvailability())) {
@@ -137,11 +231,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
   };
 
   const disconnect = () => {
-    try {
-      deviceRef.current?.gatt?.disconnect();
-    } catch {
-      /* ignore */
-    }
+    dropDevice();
     setDeviceName(null);
     setLiveHr(null);
     setBattery(null);

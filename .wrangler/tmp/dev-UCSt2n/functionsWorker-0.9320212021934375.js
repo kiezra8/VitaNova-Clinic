@@ -6,10 +6,16 @@ var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
 var CREDENTIAL_TTL_SEC = 12 * 60 * 60;
 var PROVIDER_TIMEOUT_MS = 6e3;
+var CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
 var json = /* @__PURE__ */ __name2((body, status = 200) => new Response(JSON.stringify(body), {
   status,
-  headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+  headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS }
 }), "json");
+var onRequestOptions = /* @__PURE__ */ __name2(() => new Response(null, { status: 204, headers: CORS }), "onRequestOptions");
 function toBase64(buf) {
   let bin = "";
   for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
@@ -368,6 +374,13 @@ var routes = [
     method: "GET",
     middlewares: [],
     modules: [onRequestGet]
+  },
+  {
+    routePath: "/api/turn",
+    mountPath: "/api",
+    method: "OPTIONS",
+    middlewares: [],
+    modules: [onRequestOptions]
   },
   {
     routePath: "/",

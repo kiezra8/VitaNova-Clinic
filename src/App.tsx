@@ -30,6 +30,7 @@ import { VideoCallModal } from './components/views/VideoCallModal';
 import { AuthModal } from './components/auth/AuthModal';
 import { BookingSheet } from './components/views/BookingSheet';
 import { useLang } from './lib/i18n';
+import { isNativeApp } from './lib/native';
 import {
   fetchClinicians,
   sendCallSignal,
@@ -245,6 +246,21 @@ export const App: React.FC = () => {
     }
     return 'home';
   });
+  // Android app: the phone's Back button goes to Home first, and closes the app from Home
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  useEffect(() => {
+    if (!isNativeApp) return;
+    let remove: (() => void) | undefined;
+    import('@capacitor/app').then(({ App: NativeApp }) =>
+      NativeApp.addListener('backButton', () => {
+        if (activeTabRef.current !== 'home') setActiveTab('home');
+        else NativeApp.exitApp();
+      }).then((h) => (remove = () => h.remove()))
+    );
+    return () => remove?.();
+  }, []);
+
   const [networkState, setNetworkState] = useState<NetworkState>(networkSentinel.getState());
   const [lowBandwidth, setLowBandwidth] = useState<boolean>(() => {
     return localStorage.getItem('vitanova_low_bandwidth') === 'true';

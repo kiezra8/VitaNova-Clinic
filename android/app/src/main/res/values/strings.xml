@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">WonaHealth</string>
+    <string name="title_activity_main">WonaHealth</string>
+    <string name="package_name">com.kiecare</string>
+    <string name="custom_url_scheme">com.kiecare</string>
+</resources>

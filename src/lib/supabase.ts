@@ -4,6 +4,7 @@ import { maskContactInfo } from './contactFilter';
 // Free tier: 500MB DB, 50k MAU, 1GB storage, 2GB bandwidth/month — no subscription needed
 
 import { createClient } from '@supabase/supabase-js';
+import { appOrigin } from './native';
 
 // ── Supabase Project Credentials ──────────────────────────────────────────────
 const SUPABASE_URL = 'https://skthogttabcvfvhqujra.supabase.co';
@@ -219,7 +220,7 @@ export const deletePatientAccount = async (patientId: string): Promise<boolean> 
 
 /** Email a password-reset link (the link opens the app, which then asks for a new password) */
 export const sendPasswordReset = async (email: string) => {
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/' });
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: appOrigin() + '/' });
   if (error) console.warn('[WonaHealth] password reset:', error.message);
   return !error;
 };

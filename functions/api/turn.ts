@@ -47,11 +47,20 @@ type Ice = { urls: string | string[]; username?: string; credential?: string };
 const CREDENTIAL_TTL_SEC = 12 * 60 * 60; // 12 hours — longer than any consultation
 const PROVIDER_TIMEOUT_MS = 6000;
 
+// The Android app runs from https://localhost on the phone, so it needs permission to read this
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type'
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS }
   });
+
+export const onRequestOptions = (): Response => new Response(null, { status: 204, headers: CORS });
 
 function toBase64(buf: ArrayBuffer): string {
   let bin = '';
