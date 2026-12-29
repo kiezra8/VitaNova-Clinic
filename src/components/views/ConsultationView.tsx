@@ -450,7 +450,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
         senderRole: currentUserRole,
         senderName: currentUserName,
         recipientId: selectedClinician.id,
-        content: '🎤 Voice Note',
+        content: 'Voice note',
         messageType: 'voice',
         mediaUrl: dataUrl,
         mediaMimeType: audioBlob.type || 'audio/webm'
@@ -754,7 +754,7 @@ export const ConsultationView: React.FC<ConsultationViewProps> = ({
                             {msg.messageType === 'voice' && msg.mediaUrl ? (
                               <div className="space-y-1.5 py-1 min-w-[200px] sm:min-w-[240px]">
                                 <div className="flex items-center space-x-2 text-[11px] font-bold opacity-90">
-                                  <span>🎤</span>
+                                  <Mic className="w-3.5 h-3.5" />
                                   <span>{t('cd.voiceMessage')}</span>
                                 </div>
                                 <audio

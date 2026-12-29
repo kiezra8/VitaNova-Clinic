@@ -18,7 +18,7 @@ import {
 
 // Layout Components
 import { Header } from './components/layout/Header';
-import { Navigation, NavTab } from './components/layout/Navigation';
+import { Navigation, MorePage, NavTab } from './components/layout/Navigation';
 
 // Views
 import { PublicLandingView } from './components/views/PublicLandingView';
@@ -1355,18 +1355,6 @@ export const App: React.FC = () => {
         pendingSyncCount={syncInfo.pendingCount}
         isAdmin={isAdmin}
         isDoctorLoggedIn={isDoctorLoggedIn}
-        loggedInDoctorName={loggedInDoctor?.name}
-        isPatientLoggedIn={isPatientLoggedIn}
-        currentPatientName={patient?.fullName}
-        onOpenAuthModal={(role = 'patient', action = 'signin') => {
-          setAuthModalRole(role);
-          setAuthModalAction(action);
-          setAuthModalCallPrompt(null);
-          setAuthModalOpen(true);
-        }}
-        onDoctorLogout={handleDoctorLogout}
-        onPatientLogout={handlePatientLogout}
-        onPatientDeleteAccount={handlePatientDeleteAccount}
       />
 
       {/* Main Content Area */}
@@ -1472,6 +1460,28 @@ export const App: React.FC = () => {
               handleOpenDirectChat(adminDoctor);
             }}
             onBook={bookHandler}
+          />
+        )}
+
+        {/* More */}
+        {activeTab === 'more' && (
+          <MorePage
+            activeTab={activeTab}
+            onSelectTab={(tab) => setActiveTab(tab)}
+            isAdmin={isAdmin}
+            isDoctorLoggedIn={isDoctorLoggedIn}
+            loggedInDoctorName={loggedInDoctor?.name}
+            isPatientLoggedIn={isPatientLoggedIn}
+            currentPatientName={patient?.fullName}
+            onOpenAuthModal={(role = 'patient', action = 'signin') => {
+              setAuthModalRole(role);
+              setAuthModalAction(action);
+              setAuthModalCallPrompt(null);
+              setAuthModalOpen(true);
+            }}
+            onDoctorLogout={handleDoctorLogout}
+            onPatientLogout={handlePatientLogout}
+            onPatientDeleteAccount={handlePatientDeleteAccount}
           />
         )}
 

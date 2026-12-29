@@ -96,7 +96,7 @@ export const FamilyHealthView: React.FC<FamilyHealthViewProps> = ({
                   DOB: {member.dateOfBirth} • Blood Group: <strong className="text-slate-900">{member.bloodGroup}</strong>
                 </p>
                 {(member as any).contact && (
-                  <p className="text-xs text-slate-500 mt-0.5">📞 {(member as any).contact}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{(member as any).contact}</p>
                 )}
               </div>
 

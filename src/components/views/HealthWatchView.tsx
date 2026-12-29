@@ -263,7 +263,7 @@ export const HealthWatchView: React.FC<HealthWatchViewProps> = ({ patientId, vit
             {myReadings.map((v) => (
               <div key={v.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
                 <div className="flex flex-wrap gap-x-4 gap-y-0.5">
-                  {v.heartRate !== undefined && <span>❤ {v.heartRate} bpm</span>}
+                  {v.heartRate !== undefined && <span className="inline-flex items-center gap-1"><Heart className="w-3 h-3" />{v.heartRate} bpm</span>}
                   {v.systolicBP !== undefined && (
                     <span>
                       BP {v.systolicBP}/{v.diastolicBP ?? '–'}

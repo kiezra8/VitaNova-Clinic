@@ -10,8 +10,7 @@ import {
   Upload,
   CheckCircle2,
   AlertCircle,
-  RefreshCw,
-  Sparkles
+  RefreshCw
 } from 'lucide-react';
 import { db } from '../../lib/db';
 import { useLang } from '../../lib/i18n';
@@ -285,7 +284,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
       )}
       <div
-        className={`bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 relative ${
+        className={`bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 sm:p-7 space-y-5 relative ${
           locked ? 'shadow-sm' : 'shadow-2xl my-auto'
         }`}
       >
@@ -293,43 +292,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {!locked && (
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 p-1 rounded-lg bg-slate-50 border border-slate-200"
+            className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 p-1.5 rounded-full bg-slate-100"
+            aria-label={t('common.close')}
           >
             <X className="w-4 h-4" />
           </button>
         )}
 
-        {/* Call Prompt Notice */}
-        {callPromptMessage && (
-          <div className="p-3 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center space-x-2 text-xs text-teal-700">
-            <Sparkles className="w-4 h-4 shrink-0 text-teal-600 animate-pulse" />
-            <span>{callPromptMessage}</span>
-          </div>
-        )}
-
         {/* Title & Action Switcher */}
-        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-          <div>
-            <h3 className="text-base font-extrabold text-slate-900">
-              {role === 'doctor'
-                ? action === 'signin'
-                  ? t('auth.signIn')
-                  : t('auth.create')
-                : action === 'signin'
-                ? t('auth.signIn')
-                : t('auth.create')}
-            </h3>
-          </div>
+        <div className="flex flex-col items-center text-center gap-2 pt-1">
+          {!locked && <img src="/logo-emblem.png" alt="" className="w-12 h-12 object-contain" />}
+          <h3 className="text-xl font-extrabold text-slate-900">
+            {action === 'signin' ? t('auth.signIn') : t('auth.create')}
+          </h3>
+        </div>
 
-          <div className="flex rounded-lg bg-slate-50 p-0.5 text-[11px] font-semibold border border-slate-200">
+        {role !== 'doctor' && (
+          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
             <button
               type="button"
               onClick={() => {
                 setAction('signin');
                 setErrorMessage(null);
               }}
-              className={`px-2 py-1 rounded-md transition-colors ${
-                action === 'signin' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'
+              className={`py-2 rounded-lg transition-colors ${
+                action === 'signin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               {t('acc.signIn')}
@@ -340,17 +327,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setAction('signup');
                 setErrorMessage(null);
               }}
-              className={`px-2 py-1 rounded-md transition-colors ${role === 'doctor' ? 'hidden' : ''} ${
-                action === 'signup' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-900'
+              className={`py-2 rounded-lg transition-colors ${
+                action === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               {t('acc.signUp')}
             </button>
           </div>
-        </div>
+        )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {/* PROFILE PICTURE UPLOAD FOR DOCTOR SIGNUP (or Patient) */}
           {action === 'signup' && (
             <div className="flex items-center space-x-4 p-3 rounded-2xl bg-slate-50 border border-slate-200">
@@ -402,7 +389,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Full Name for Sign Up */}
           {action === 'signup' && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 {t('auth.fullName')}
               </label>
               <input
@@ -411,7 +398,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={role === 'doctor' ? 'Dr. Name' : t('auth.fullName')}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
               />
             </div>
           )}
@@ -420,23 +407,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {role === 'doctor' && action === 'signup' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('adm.specialty')}</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('adm.specialty')}</label>
                 <input
                   type="text"
                   value={specialty}
                   onChange={(e) => setSpecialty(e.target.value)}
                   placeholder="e.g. Cardiologist"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('adm.fee')}</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('adm.fee')}</label>
                 <input
                   type="number"
                   value={feeUGX}
                   onChange={(e) => setFeeUGX(Number(e.target.value))}
                   placeholder="45000"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
                 />
               </div>
             </div>
@@ -444,18 +431,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Email Input */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               {t('auth.email')}
             </label>
             <div className="relative">
-              <Mail className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={role === 'doctor' ? 'doctor@vitanova.ug' : 'you@example.com'}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
               />
             </div>
           </div>
@@ -463,15 +450,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Phone Number (Sign up or patient sign in) */}
           {action === 'signup' && (
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.phone')}</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('auth.phone')}</label>
               <div className="relative">
-                <Phone className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+                <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+256 700 000 000"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
                 />
               </div>
             </div>
@@ -481,11 +468,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {role === 'patient' && action === 'signup' && (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.bloodGroup')}</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('auth.bloodGroup')}</label>
                 <select
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value as any)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
                 >
                   <option value="O+">O+</option>
                   <option value="O-">O-</option>
@@ -498,13 +485,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.location')}</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('auth.location')}</label>
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Kampala, Uganda"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
                 />
               </div>
             </div>
@@ -512,16 +499,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Password Input */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('auth.password')}</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('auth.password')}</label>
             <div className="relative">
-              <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
               />
             </div>
             {action === 'signin' && (
@@ -539,7 +526,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   // Same answer whether or not the email has an account
                   setSuccessMessage(t('auth.resetSent'));
                 }}
-                className="mt-1.5 text-[11px] font-semibold text-teal-700 hover:underline"
+                className="mt-2 text-xs font-semibold text-teal-700 hover:underline"
               >
                 {t('auth.forgot')}
               </button>
@@ -548,14 +535,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Messages */}
           {errorMessage && (
-            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-[11px] text-red-700 flex items-center space-x-2">
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-700 flex items-center space-x-2">
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 flex items-center space-x-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               <span>{successMessage}</span>
             </div>
@@ -565,7 +552,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs shadow-lg shadow-teal-500/20 flex items-center justify-center space-x-2 transition-all active:scale-[0.98]"
+            className="w-full mt-1 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-sm shadow-sm flex items-center justify-center space-x-2 transition-all active:scale-[0.98]"
           >
             {loading ? (
               <>
@@ -573,15 +560,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span>{t('auth.wait')}</span>
               </>
             ) : (
-              <span>
-                {role === 'doctor'
-                  ? action === 'signin'
-                    ? t('auth.signIn')
-                    : t('auth.create')
-                  : action === 'signin'
-                  ? t('auth.signIn')
-                  : t('auth.create')}
-              </span>
+              <span>{action === 'signin' ? t('auth.signIn') : t('auth.create')}</span>
             )}
           </button>
         </form>

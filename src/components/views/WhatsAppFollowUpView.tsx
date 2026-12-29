@@ -155,7 +155,7 @@ export const WhatsAppFollowUpView: React.FC<WhatsAppFollowUpViewProps> = ({
 
           <div className="flex items-center justify-between pt-2">
             <span className="text-[11px] text-slate-500">
-              {networkState === 'offline' ? '⚠️ Offline: Message will queue in device outbox.' : '✓ Online: Message transmits immediately via Uganda SMS/WhatsApp.'}
+              {networkState === 'offline' ? 'Offline: Message will queue in device outbox.' : 'Online: Message transmits immediately via Uganda SMS/WhatsApp.'}
             </span>
 
             <button
