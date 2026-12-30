@@ -858,6 +858,8 @@ export interface CallSignalEvent {
  * Send a call signal to a specific doctor or patient.
  * Inserts a row into call_signals; subscribers receive Realtime push.
  */
+const PUSHED_SIGNALS = ['INCOMING_CALL', 'HANGUP', 'DECLINE', 'ANSWERED'];
+
 export const sendCallSignal = async (opts: {
   signalType: 'INCOMING_CALL' | 'OFFER' | 'ANSWER' | 'ICE' | 'DECLINE' | 'HANGUP' | 'READY_FOR_OFFER' | 'CAMERA_STATUS' | 'CALL_CHAT' | string;
   fromRole: 'patient' | 'doctor';
@@ -904,6 +906,16 @@ export const sendCallSignal = async (opts: {
         })
         .select()
         .single();
+    }
+    // Ring the doctor's phone even when the app is closed (and stop it ringing when the call ends)
+    const id = (res.data as any)?.id;
+    if (id && PUSHED_SIGNALS.includes(opts.signalType)) {
+      fetch('/api/push-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+        keepalive: true
+      }).catch(() => {});
     }
     return res.data;
   } catch (err) {

@@ -31,6 +31,7 @@ import { AuthModal } from './components/auth/AuthModal';
 import { BookingSheet } from './components/views/BookingSheet';
 import { useLang } from './lib/i18n';
 import { isNativeApp } from './lib/native';
+import { enableCallPush, disableCallPush, onCallAnswered, stopNativeRinging, setCallOverLockScreen, openFullScreenSettings } from './lib/callPush';
 import {
   fetchClinicians,
   sendCallSignal,
@@ -746,6 +747,30 @@ export const App: React.FC = () => {
     };
   } | null>(null);
 
+  const answerIncomingCall = (call: {
+    callerName: string;
+    clinician: HealthcareWorker;
+    callType: 'video' | 'audio';
+    sessionId?: string;
+  }) => {
+    stopRingingFor(call.sessionId);
+    // Tell this doctor's other phones/tabs to stop ringing
+    sendCallSignal({
+      signalType: 'ANSWERED',
+      fromRole: 'doctor',
+      callerName: loggedInDoctor?.name || 'Doctor',
+      targetClinicianId: call.clinician.id,
+      callType: call.callType,
+      sessionId: call.sessionId
+    }).catch(() => {});
+    setActiveCallClinician(call.clinician);
+    setCallType(call.callType);
+    setActiveCallSessionId(call.sessionId || null);
+    setActiveCallerName(call.callerName || 'Patient');
+    setIsCallInitiator(false);
+    setIncomingCall(null);
+  };
+
   // Pre-Call Details Modal State (Asks patient for details before initiating call)
   const [pendingCallForDetails, setPendingCallForDetails] = useState<{
     clinician: HealthcareWorker;
@@ -765,6 +790,7 @@ export const App: React.FC = () => {
 
   const stopRingingFor = useCallback((sessionId?: string | null) => {
     if (sessionId) finishedCallSessionsRef.current.add(sessionId);
+    stopNativeRinging(sessionId || undefined);
     if (!sessionId || !ringingSessionRef.current || ringingSessionRef.current === sessionId) {
       ringingSessionRef.current = null;
       stopIncomingCallTone();
@@ -865,10 +891,17 @@ export const App: React.FC = () => {
 
     // 3. Robust Supabase DB Polling Fallback (ensures mobile phones on 4G/LTE never miss incoming calls)
     const handledIncomingIds = new Set<string>();
+    // Just opened or brought back (e.g. from the call notification): look back over the whole ringing minute
+    let wideLookback = true;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') wideLookback = true;
+    };
+    document.addEventListener('visibilitychange', onVisible);
     const ringPollInterval = setInterval(async () => {
       try {
         const targetIds = Array.from(uniqueDocMap.keys());
-        const cutoff = new Date(Date.now() - 15000).toISOString();
+        const cutoff = new Date(Date.now() - (wideLookback ? 60000 : 15000)).toISOString();
+        wideLookback = false;
         // Calls that ended / were answered elsewhere (in case a realtime message was missed)
         const { data: doneRows } = await supabase
           .from('call_signals')
@@ -907,12 +940,54 @@ export const App: React.FC = () => {
 
     return () => {
       clearInterval(ringPollInterval);
+      document.removeEventListener('visibilitychange', onVisible);
       if (bChan) {
         try { bChan.close(); } catch (_) {}
       }
       unsubscribers.forEach((u) => u());
     };
   }, [isDoctorLoggedIn, currentRole, isAdmin, loggedInDoctor, clinicians, activeCallSessionId, stopRingingFor]);
+
+  // Android app: ring this phone even when the app is closed (like WhatsApp)
+  const [callPushNeedsFullScreen, setCallPushNeedsFullScreen] = useState(false);
+  const callPushOnRef = useRef(false);
+  useEffect(() => {
+    if (!isNativeApp) return;
+    const canReceive = isDoctorLoggedIn || currentRole === 'doctor' || isAdmin;
+    if (canReceive) {
+      callPushOnRef.current = true;
+      // A signed-in doctor gets their own calls; an admin without a doctor profile gets every call (as in the app)
+      enableCallPush(loggedInDoctor?.id || '*').then((r) => setCallPushNeedsFullScreen(!!r && !r.fullScreen));
+    } else if (callPushOnRef.current) {
+      callPushOnRef.current = false;
+      disableCallPush();
+    }
+  }, [isDoctorLoggedIn, currentRole, isAdmin, loggedInDoctor?.id]);
+
+  // Answer tapped on the call notification or the lock-screen call screen
+  useEffect(
+    () =>
+      onCallAnswered((c) => {
+        if (!c.sessionId) return;
+        const doc =
+          [...DEFAULT_CLINICIANS, ...clinicians].find((d) => d.id === c.clinicianId) ||
+          loggedInDoctor ||
+          DEFAULT_CLINICIANS[0];
+        answerIncomingCall({
+          callerName: c.callerName || 'Patient',
+          clinician: doc,
+          callType: c.callType === 'audio' ? 'audio' : 'video',
+          sessionId: c.sessionId
+        });
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [clinicians, loggedInDoctor]
+  );
+
+  // A call answered from the lock screen stays on top of it only while the call lasts
+  useEffect(() => {
+    if (!activeCallSessionId) setCallOverLockScreen(false);
+  }, [activeCallSessionId]);
 
   // Stop the ringtone if the doctor signs out / stops receiving calls
   useEffect(() => {
@@ -1664,6 +1739,25 @@ export const App: React.FC = () => {
       )}
 
       {/* ── INCOMING CALL — WhatsApp-style full overlay ── */}
+      {/* Android 14+: calls can only fill the lock screen after this switch is on */}
+      {callPushNeedsFullScreen && !incomingCall && (
+        <div className="fixed bottom-20 inset-x-3 z-[250] rounded-2xl bg-slate-900 text-white p-4 shadow-xl flex items-center gap-3">
+          <p className="text-sm flex-1">Allow WonaHealth to show incoming calls on the lock screen, so you never miss a patient.</p>
+          <button
+            onClick={() => {
+              openFullScreenSettings();
+              setCallPushNeedsFullScreen(false);
+            }}
+            className="px-3 py-2 rounded-xl bg-teal-500 text-sm font-bold shrink-0"
+          >
+            Allow
+          </button>
+          <button onClick={() => setCallPushNeedsFullScreen(false)} aria-label="Close" className="text-white/60 px-1">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {incomingCall && (
         <div className="fixed inset-0 z-[10001] bg-gradient-to-b from-[#0b3b36] via-slate-900 to-black flex flex-col items-center justify-between text-center animate-in fade-in duration-200 pt-[max(env(safe-area-inset-top),3.5rem)] pb-[max(env(safe-area-inset-bottom),3rem)]">
           <div className="w-full flex flex-col items-center">
@@ -1719,24 +1813,7 @@ export const App: React.FC = () => {
               {/* Answer */}
               <div className="flex flex-col items-center space-y-2">
                 <button
-                  onClick={() => {
-                    stopRingingFor(incomingCall.sessionId);
-                    // Tell this doctor's other phones/tabs to stop ringing
-                    sendCallSignal({
-                      signalType: 'ANSWERED',
-                      fromRole: 'doctor',
-                      callerName: loggedInDoctor?.name || 'Doctor',
-                      targetClinicianId: incomingCall.clinician.id,
-                      callType: incomingCall.callType,
-                      sessionId: incomingCall.sessionId
-                    }).catch(() => {});
-                    setActiveCallClinician(incomingCall.clinician);
-                    setCallType(incomingCall.callType);
-                    setActiveCallSessionId(incomingCall.sessionId || null);
-                    setActiveCallerName(incomingCall.callerName || 'Patient');
-                    setIsCallInitiator(false);
-                    setIncomingCall(null);
-                  }}
+                  onClick={() => answerIncomingCall(incomingCall)}
                   className="w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 flex items-center justify-center shadow-lg shadow-emerald-500/30 transition-all"
                   title={t('call.accept')}
                 >

@@ -10,6 +10,7 @@
 #   ANDROID_KEYSTORE_PASSWORD
 #   ANDROID_KEY_ALIAS        — kiecare-upload
 #   ANDROID_KEY_PASSWORD
+#   GOOGLE_SERVICES_JSON_BASE64 — Firebase google-services.json, base64-encoded (rings doctors when the app is closed)
 name: Build Android app (AAB)
 
 on:
@@ -75,6 +76,16 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > keystore.properties
 
+      - name: Firebase settings (incoming call pushes)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is missing: doctors' phones will only ring while the app is open."
+          else
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          fi
+
       - name: Work out the version
         id: version
         run: |
@@ -108,4 +119,4 @@ jobs:
 
       - name: Remove the signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/upload.jks" keystore.properties
+        run: rm -f "$RUNNER_TEMP/upload.jks" keystore.properties app/google-services.json
