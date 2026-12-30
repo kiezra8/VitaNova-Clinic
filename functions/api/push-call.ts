@@ -119,7 +119,8 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     },
     body: JSON.stringify({ p_signal_id: id })
   });
-  if (!rpc.ok) return json({ error: `lookup failed (HTTP ${rpc.status})` }, 502);
+  // 200 on purpose: Cloudflare hides the reason behind its own page for 5xx answers
+  if (!rpc.ok) return json({ sent: 0, error: `lookup failed (HTTP ${rpc.status}); run supabase/migrations/20261230_call_push.sql` });
   const targets = (await rpc.json()) as Target[];
   if (!targets.length) return json({ sent: 0 });
 

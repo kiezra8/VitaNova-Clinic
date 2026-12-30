@@ -1,6 +1,5 @@
 package com.kiecare;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -22,20 +21,13 @@ final class CallSignals {
         if (clinicianId == null || sessionId == null) return;
         new Thread(() -> {
             try {
-                JSONObject payload = new JSONObject();
-                payload.put("sessionId", sessionId);
-                payload.put("fromRole", "doctor");
-                JSONObject row = new JSONObject();
-                row.put("signal_type", "DECLINE");
-                row.put("from_role", "doctor");
-                row.put("caller_name", "Doctor");
-                row.put("target_clinician_id", clinicianId);
-                row.put("call_type", callType == null ? "video" : callType);
-                row.put("session_id", sessionId);
-                row.put("payload", payload);
-
-                String res = post(SUPABASE_URL + "/rest/v1/call_signals", row.toString(), true);
-                String id = new JSONArray(res).getJSONObject(0).optString("id", "");
+                JSONObject args = new JSONObject();
+                args.put("p_session_id", sessionId);
+                args.put("p_clinician_id", clinicianId);
+                args.put("p_call_type", callType == null ? "video" : callType);
+                // Returns the new DECLINE row id (a JSON string), or null if the call is no longer ringing
+                String res = post(SUPABASE_URL + "/rest/v1/rpc/wh_decline_call", args.toString(), true).trim();
+                String id = res.startsWith("\"") ? res.substring(1, res.length() - 1) : "";
                 if (!id.isEmpty()) {
                     // Stop this doctor's other phones ringing too
                     post(SITE + "/api/push-call", new JSONObject().put("id", id).toString(), false);
@@ -57,7 +49,6 @@ final class CallSignals {
             String key = BuildConfig.SUPABASE_ANON_KEY;
             c.setRequestProperty("apikey", key);
             c.setRequestProperty("Authorization", "Bearer " + key);
-            c.setRequestProperty("Prefer", "return=representation");
         }
         try (OutputStream o = c.getOutputStream()) {
             o.write(body.getBytes(StandardCharsets.UTF_8));

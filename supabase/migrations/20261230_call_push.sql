@@ -72,6 +72,36 @@ as $$
     and t.updated_at > now() - interval '90 days';
 $$;
 
+-- "Decline" tapped on the lock-screen call screen (the phone is not signed in there).
+-- Only works for a call that is really ringing: an INCOMING_CALL from the last 2 minutes.
+create or replace function public.wh_decline_call(p_session_id text, p_clinician_id text, p_call_type text default 'video')
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_id text;
+begin
+  if not exists (
+    select 1 from public.call_signals
+    where signal_type = 'INCOMING_CALL'
+      and target_clinician_id = p_clinician_id
+      and coalesce(session_id, payload->>'sessionId') = p_session_id
+      and created_at > now() - interval '2 minutes'
+  ) then
+    return null;
+  end if;
+  insert into public.call_signals (signal_type, from_role, caller_name, target_clinician_id, call_type, session_id, payload)
+  values ('DECLINE', 'doctor', 'Doctor', p_clinician_id, coalesce(p_call_type, 'video'), p_session_id,
+          jsonb_build_object('sessionId', p_session_id, 'fromRole', 'doctor'))
+  returning id into new_id;
+  return new_id;
+end $$;
+
+revoke all on function public.wh_decline_call(text, text, text) from public;
+grant execute on function public.wh_decline_call(text, text, text) to anon, authenticated;
+
 revoke all on function public.wh_save_push_token(text, text, text) from public;
 revoke all on function public.wh_forget_push_token(text) from public;
 revoke all on function public.wh_call_push_targets(text) from public;
