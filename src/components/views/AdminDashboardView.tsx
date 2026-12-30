@@ -223,7 +223,8 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       showToast('error', tr('adm.nameEmail'));
       return;
     }
-    if (!editing && password.length < 6) {
+    // The password is optional: the login can also be made in Supabase → Authentication
+    if (password && password.length < 6) {
       showToast('error', tr('adm.min6'));
       return;
     }
@@ -234,13 +235,9 @@ export const AdminDashboardView: React.FC<AdminDashboardProps> = ({
       // 1. Login (new doctor, or an existing doctor who has no login yet)
       let passwordNote: string | null = null;
       if (password) {
-        const { error, existed } = await createDoctorLogin(email, password, editing?.id || newId);
-        if (error && !(editing && existed)) {
-          showToast('error', error);
-          return;
-        }
-        // Editing: still save the other details if only the password could not change
-        if (error) passwordNote = error;
+        const { error } = await createDoctorLogin(email, password, editing?.id || newId);
+        // Still save the profile; the login can be made in Supabase → Authentication instead
+        if (error) passwordNote = `Profile saved, but the login could not be made here (${error}). Add the login in Supabase → Authentication.`;
       }
 
       // 2. Profile
