@@ -445,11 +445,20 @@ export const upsertClinician = async (
     row.id = clinicianData.id;
   }
 
-  const { data, error } = await supabase
-    .from('clinicians')
-    .upsert(row, { onConflict: 'id' })
-    .select('id, avatar_url')
-    .single();
+  // Update first, insert if the profile is new. (An "upsert" would need read access to the
+  // private email/phone columns, which nobody has, so the database would refuse it.)
+  let data: any = null;
+  let error: { message: string } | null = null;
+  if (row.id) {
+    const upd = await supabase.from('clinicians').update(row).eq('id', row.id).select('id, avatar_url');
+    error = upd.error;
+    data = upd.data?.[0] || null;
+  }
+  if (!error && !data) {
+    const ins = await supabase.from('clinicians').insert(row).select('id, avatar_url').single();
+    error = ins.error;
+    data = ins.data;
+  }
 
   if (error) {
     console.error('[WonaHealth] upsertClinician error:', error.message);
